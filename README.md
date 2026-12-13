@@ -1,6 +1,6 @@
 # Shopix – Our Shopping List
 
-A mobile-first shopping list built with React and [Vite](https://vite.dev/). There are two lists:
+A mobile-first shopping list built  with React and [Vite](https://vite.dev/). There are two lists:
 
 - **My list** – saved on the phone (`localStorage`), private to that phone.
 - **Shared list** – one list stored online that everyone with the passcode can edit. Each phone asks for the passcode once and remembers it.
