@@ -50,30 +50,39 @@ export default function Todo({todo, toggleTodo, updateTodoName, onEditSubmit}) {
         }
     }, [isEditing])
 
+    function handleNameClick() {
+        // The name is outside the checkbox label so taps while editing only move the caret
+        if (!isEditing) toggleTodo(todo.id)
+    }
+
     return (
-        <div class="todo" id={`todo-${todo.id}`}>
-            <div class="todo-row">
-                <label>
-                    <input type="checkbox" onChange={handleTodoClick}  checked={todo.complete}></input>
-                    <span
-                        ref={nameRef}
-                        contentEditable={isEditing}
-                        suppressContentEditableWarning={true}
-                        class="name"
-                        onKeyDown={handleNameKeyDown}
-                        onBlur={handleNameBlur}
-                        tabIndex={0}
-                    >
-                        {todo.name}
-                    </span>
+        <div className={`todo ${todo.complete ? 'complete' : ''}`} id={`todo-${todo.id}`}>
+            <div className="todo-row">
+                <label className="todo-check">
+                    <input
+                        type="checkbox"
+                        onChange={handleTodoClick}
+                        checked={todo.complete}
+                        aria-label={todo.name}
+                    />
                 </label>
-                <button class="edit-btn" type="button" onClick={handleEditClick} aria-label="Edit todo">
+                <span
+                    ref={nameRef}
+                    contentEditable={isEditing}
+                    suppressContentEditableWarning={true}
+                    className="name"
+                    onClick={handleNameClick}
+                    onKeyDown={handleNameKeyDown}
+                    onBlur={handleNameBlur}
+                >
+                    {todo.name}
+                </span>
+                <button className="edit-btn" type="button" onClick={handleEditClick} aria-label={`Edit ${todo.name}`}>
                     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                         <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zm2.92 2.83H5v-.92l8.48-8.48.92.92-8.48 8.48zM20.71 7.04a1 1 0 000-1.41l-2.34-2.34a1 1 0 00-1.41 0l-1.8 1.8 3.75 3.75 1.8-1.8z"/>
                     </svg>
                 </button>
             </div>
-            
         </div>
     )
 }

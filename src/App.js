@@ -1,4 +1,4 @@
-import React, {useState, useRef, useEffect} from 'react';
+import React, {useState, useRef, useEffect, useLayoutEffect} from 'react';
 import uuidv4 from 'uuid/v4' // library with func that generates random id
 import TodoList from './TodoList'
 import groceryData from './groceryItems.json'
@@ -70,6 +70,16 @@ const THEMES = [
   { id: 'black', label: 'Black' },
   { id: 'white', label: 'White' }
 ]
+// Header colour per theme, used for the mobile browser bar (<meta name="theme-color">)
+const THEME_COLORS = {
+  purple: '#8b08f7',
+  orange: '#FB8C00',
+  green: '#4CAF50',
+  blue: '#626fc1',
+  coral: '#e0522f',
+  black: '#111111',
+  white: '#ffffff'
+}
 const GROCERY_ICON_MAP = {
   Apple01Icon,
   BananaIcon,
@@ -160,8 +170,10 @@ function loadState() {
 }
 
 function App() {
-  //const [todos, setTodos] =  useState([{id: 1, name: 'Todo 1', complete: false}])
-  const [todos, setTodos] =  useState([])
+  // Read saved state before the first render so the saved theme and list show immediately
+  // (and the save effect never writes an empty list over the stored one)
+  const [initialState] = useState(loadState)
+  const [todos, setTodos] =  useState(initialState.todos)
   const todoNameRef = useRef() // Give access to input element
   const [lastAddedId, setLastAddedId] = useState(null)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -169,20 +181,13 @@ function App() {
   const [menuScreen, setMenuScreen] = useState('root')
   const [expandedGroups, setExpandedGroups] = useState([])
   const [searchTerm, setSearchTerm] = useState('')
-  const [theme, setTheme] = useState('purple')
+  const [theme, setTheme] = useState(initialState.theme)
   const closeTimerRef = useRef(null)
   const groceryGroups = groceryData.groups || []
 
 
 
-  //Storing
-  useEffect(() => { // call once - this is for refreshing page persist
-    const state = loadState()
-    setTodos(state.todos)
-    setTheme(state.theme)
-  }, [])
-
-  //Getting our todos
+  // Persist todos and theme
   useEffect(() => {
     const nextState = {
       version: STORAGE_VERSION,
@@ -201,10 +206,15 @@ function App() {
       }
     }
   }, [todos, theme])
-  useEffect(() => {
+  // Layout effect so the theme class is applied before the browser paints
+  useLayoutEffect(() => {
     const element = document.getElementById("body");
     if (element) {
       element.className = theme
+    }
+    const themeColorMeta = document.querySelector('meta[name="theme-color"]')
+    if (themeColorMeta) {
+      themeColorMeta.setAttribute('content', THEME_COLORS[theme] || THEME_COLORS.purple)
     }
   }, [theme])
 
@@ -221,12 +231,9 @@ function App() {
 
 
   function toggleTodo(id){
-    const newTodos = [...todos] //create copy
-    // find the Todo that == the id
-    const todo = newTodos.find(todo => todo.id === id)
-   
-   todo.complete = !todo.complete //toggle?
-   setTodos(newTodos)
+    setTodos(prevTodos => prevTodos.map(todo => (
+      todo.id === id ? { ...todo, complete: !todo.complete } : todo
+    )))
   }
 
   function updateTodoName(id, name) {
@@ -247,7 +254,6 @@ function App() {
   function handleAddTodo(e) {
     const name = todoNameRef.current.value
     if (name === '') return
-    console.log(name)
     const id = uuidv4()
     setTodos(prevTodos => {
       return [...prevTodos, {id: id, name: name, complete: false}]
@@ -571,7 +577,16 @@ function App() {
     </div>
     <div class="toolbar">
     
-      <input id="enterTodo" ref={todoNameRef} onKeyDown={handleInputKeyDown} type="text" />
+      <input
+        id="enterTodo"
+        ref={todoNameRef}
+        onKeyDown={handleInputKeyDown}
+        type="text"
+        placeholder="Add an item…"
+        aria-label="Add an item"
+        enterkeyhint="done"
+        autoComplete="off"
+      />
 
       <div class="actions">
         

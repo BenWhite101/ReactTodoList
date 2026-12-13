@@ -3,8 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <link rel="icon" href="%PUBLIC_URL%/logo192.png" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#000000" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="theme-color" content="#8b08f7" />
     <meta
       name="description"
       content="Web site created using create-react-app"
@@ -27,6 +27,23 @@
     <title>Our Shopping List</title>
   </head>
   <body id="body" class="purple">
+    <script>
+      // Apply the saved theme before first paint to avoid a flash of the default purple theme.
+      // Keep the ids and colours in step with THEMES / THEME_COLORS in src/App.js.
+      (function () {
+        var colors = { purple: '#8b08f7', orange: '#FB8C00', green: '#4CAF50', blue: '#626fc1', coral: '#e0522f', black: '#111111', white: '#ffffff' };
+        var theme = null;
+        try {
+          var state = JSON.parse(localStorage.getItem('todoApp.state') || 'null');
+          theme = state && state.theme;
+          if (!theme) theme = localStorage.getItem('todoApp.theme');
+        } catch (e) {}
+        if (!colors[theme]) return;
+        document.body.className = theme;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', colors[theme]);
+      })();
+    </script>
     <noscript>You need to enable JavaScript to run this app.</noscript>
     <div id="root"></div>
     <!--
