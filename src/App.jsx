@@ -423,16 +423,20 @@ function App() {
     return 0
   })()
 
-  // Shown next to the list name in the header when the shared list needs attention
+  // Shown in a bar under the header, only when the shared list needs attention
   const sharedProblem = (() => {
     if (!isShared) return ''
-    if (shared.status === 'loading' && shared.todos.length === 0) return 'loading…'
-    if (shared.status === 'offline') return shared.pendingCount > 0 ? 'offline, will sync' : 'offline'
-    if (shared.status === 'unauthorized') return 'enter passcode'
-    if (shared.status === 'not_configured') return 'not set up'
-    if (shared.status === 'error') return "can't connect"
+    if (shared.status === 'offline') {
+      return shared.pendingCount > 0
+        ? "You're offline. Your changes will sync when you're back online."
+        : "You're offline. Showing the last saved shared list."
+    }
+    if (shared.status === 'unauthorized') return 'The shared passcode has changed.'
+    if (shared.status === 'not_configured') return "The shared list isn't set up yet."
+    if (shared.status === 'error') return "Can't connect to the shared list right now."
     return ''
   })()
+  const itemsLeft = currentTodos.filter(todo => !todo.complete).length
 
   useEffect(() => {
     return () => {
@@ -460,11 +464,14 @@ function App() {
         </svg>
       </button>
       <h1>Shopix</h1>
+      {/* Count badge doubles as the list indicator: tap it to switch lists */}
       <button
         type="button"
-        className={`list-switch ${isShared ? 'is-shared' : ''}`}
+        className={`amount ${isShared ? 'is-shared' : ''}`}
         onClick={handleHeaderListClick}
-        aria-label={isShared ? 'Showing the shared list. Switch to my list' : 'Showing my list. Switch to the shared list'}
+        aria-label={isShared
+          ? `${itemsLeft} left on the shared list. Switch to my list`
+          : `${itemsLeft} left on my list. Switch to the shared list`}
       >
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           {isShared ? (
@@ -473,10 +480,8 @@ function App() {
             <path d="M12 12a4 4 0 100-8 4 4 0 000 8zm0 2c-3.3 0-8 1.7-8 4.5V20h16v-1.5c0-2.8-4.7-4.5-8-4.5z" />
           )}
         </svg>
-        <span>{isShared ? 'Shared list' : 'My list'}</span>
-        {sharedProblem && <span className="list-switch-status">· {sharedProblem}</span>}
+        <span>{itemsLeft}</span> left
       </button>
-      <div className="amount"><span>{currentTodos.filter(todo => !todo.complete).length}</span> left</div>
     </header>
       {menuOpen && (
         <>
@@ -674,6 +679,14 @@ function App() {
           </div>
         </>
       )}
+    {sharedProblem && (
+      <div className="sync-banner" role="status">
+        <span>{sharedProblem}</span>
+        {shared.status === 'unauthorized' && (
+          <button type="button" className="sync-banner-action" onClick={openPasscodeScreen}>Enter passcode</button>
+        )}
+      </div>
+    )}
     <div className="todoList">
       {isShared && currentTodos.length === 0 && (
         <p className="list-empty">
