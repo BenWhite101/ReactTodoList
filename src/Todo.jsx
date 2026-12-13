@@ -1,8 +1,58 @@
 import React, { useEffect, useRef, useState } from 'react'
 
-export default function Todo({todo, toggleTodo, updateTodoName, onEditSubmit}) {
+const LONG_PRESS_MS = 500
+const MOVE_TOLERANCE_PX = 10
+
+export default function Todo({todo, toggleTodo, updateTodoName, onEditSubmit, onLongPress}) {
     const [isEditing, setIsEditing] = useState(false)
     const nameRef = useRef(null)
+    const pressRef = useRef({ timer: null, x: 0, y: 0, fired: false })
+
+    // Press and hold (or right-click) a row to open its options, e.g. choosing an aisle
+    function cancelPress() {
+        clearTimeout(pressRef.current.timer)
+        pressRef.current.timer = null
+    }
+
+    function firePress() {
+        cancelPress()
+        if (pressRef.current.fired) return
+        pressRef.current.fired = true
+        if (navigator.vibrate) navigator.vibrate(10)
+        onLongPress(todo)
+    }
+
+    function handlePointerDown(e) {
+        if (!onLongPress || isEditing || e.button > 0 || e.target.closest('.edit-btn')) return
+        pressRef.current.fired = false
+        pressRef.current.x = e.clientX
+        pressRef.current.y = e.clientY
+        cancelPress()
+        pressRef.current.timer = setTimeout(firePress, LONG_PRESS_MS)
+    }
+
+    function handlePointerMove(e) {
+        if (!pressRef.current.timer) return
+        const dx = Math.abs(e.clientX - pressRef.current.x)
+        const dy = Math.abs(e.clientY - pressRef.current.y)
+        if (dx > MOVE_TOLERANCE_PX || dy > MOVE_TOLERANCE_PX) cancelPress() // scrolling, not holding
+    }
+
+    function handleContextMenu(e) {
+        if (!onLongPress || isEditing) return
+        e.preventDefault()
+        firePress()
+    }
+
+    // The tap that ends a long press shouldn't also tick the item
+    function handleClickCapture(e) {
+        if (!pressRef.current.fired) return
+        pressRef.current.fired = false
+        e.preventDefault()
+        e.stopPropagation()
+    }
+
+    useEffect(() => cancelPress, [])
 
     function handleTodoClick() {
         toggleTodo(todo.id)
@@ -56,8 +106,20 @@ export default function Todo({todo, toggleTodo, updateTodoName, onEditSubmit}) {
     }
 
     return (
-        <div className={`todo ${todo.complete ? 'complete' : ''}`} id={`todo-${todo.id}`}>
-            <div className="todo-row">
+        <div
+            className={`todo ${todo.complete ? 'complete' : ''} ${onLongPress ? 'has-options' : ''}`}
+            id={`todo-${todo.id}`}
+        >
+            <div
+                className="todo-row"
+                onPointerDown={handlePointerDown}
+                onPointerMove={handlePointerMove}
+                onPointerUp={cancelPress}
+                onPointerCancel={cancelPress}
+                onPointerLeave={cancelPress}
+                onContextMenu={handleContextMenu}
+                onClickCapture={handleClickCapture}
+            >
                 <label className="todo-check">
                     <input
                         type="checkbox"

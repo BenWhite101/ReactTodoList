@@ -1,13 +1,19 @@
 // List changes are described as small operations ("ops") so the same logic runs on the
 // phone (for instant feedback) and on the server (for the shared list). Every op is safe
 // to apply twice, which lets the app resend changes after a dropped connection.
+//
+// A list is { todos: [...], aisles: { [normalized item name]: aisleId } }, where `aisles`
+// holds the aisle corrections made on that list (see aisles.js).
 
 export const LIMITS = {
   maxItems: 500,
   maxNameLength: 200,
   maxIdLength: 120,
-  maxOpsPerRequest: 100
+  maxOpsPerRequest: 100,
+  maxAisleCorrections: 1000
 }
+
+const AISLE_ID = /^[a-z0-9-]{1,40}$/
 
 function isNonEmptyString(value, maxLength) {
   return typeof value === 'string' && value.trim().length > 0 && value.length <= maxLength
@@ -27,6 +33,8 @@ export function isValidOp(op) {
     case 'clearDone':
     case 'clearAll':
       return true
+    case 'setAisle':
+      return isNonEmptyString(op.key, LIMITS.maxNameLength) && (op.aisle === null || AISLE_ID.test(op.aisle))
     default:
       return false
   }
@@ -38,7 +46,34 @@ export function isValidTodos(value) {
   ))
 }
 
-function applyOp(todos, op) {
+export function isValidAisles(value) {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value) &&
+    Object.values(value).every(aisle => typeof aisle === 'string')
+}
+
+export function emptyList() {
+  return { todos: [], aisles: {} }
+}
+
+// Accepts anything stored or received and returns a well-formed list
+export function toList(value) {
+  return {
+    todos: value && isValidTodos(value.todos) ? value.todos : [],
+    aisles: value && isValidAisles(value.aisles) ? value.aisles : {}
+  }
+}
+
+function applyAisleOp(aisles, op) {
+  const next = { ...aisles }
+  if (op.aisle === null) {
+    delete next[op.key]
+  } else if (op.key in next || Object.keys(next).length < LIMITS.maxAisleCorrections) {
+    next[op.key] = op.aisle
+  }
+  return next
+}
+
+function applyTodoOp(todos, op) {
   switch (op.type) {
     case 'add': {
       if (todos.some(todo => todo.id === op.id) || todos.length >= LIMITS.maxItems) return todos
@@ -61,6 +96,11 @@ function applyOp(todos, op) {
   }
 }
 
-export function applyOps(todos, ops) {
-  return ops.reduce((current, op) => (isValidOp(op) ? applyOp(current, op) : current), todos)
+function applyOp(list, op) {
+  if (op.type === 'setAisle') return { ...list, aisles: applyAisleOp(list.aisles, op) }
+  return { ...list, todos: applyTodoOp(list.todos, op) }
+}
+
+export function applyOps(list, ops) {
+  return ops.reduce((current, op) => (isValidOp(op) ? applyOp(current, op) : current), list)
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { applyOps, isValidTodos, LIMITS } from './listOps'
+import { applyOps, isValidTodos, toList, LIMITS } from './listOps'
 
 export const SHARED_API = '/api/shared-list'
 const PASSCODE_KEY = 'todoApp.sharedPasscode'
@@ -25,11 +25,13 @@ function writeStorage(key, value) {
 function loadCache() {
   try {
     const parsed = JSON.parse(readStorage(CACHE_KEY) || 'null')
-    if (parsed && isValidTodos(parsed.todos) && Array.isArray(parsed.pending)) return parsed
+    if (parsed && isValidTodos(parsed.todos) && Array.isArray(parsed.pending)) {
+      return { list: toList(parsed), pending: parsed.pending }
+    }
   } catch (e) {
     // fall through
   }
-  return { todos: [], pending: [] }
+  return { list: toList(null), pending: [] }
 }
 
 async function callApi(passcode, method, body) {
@@ -51,7 +53,7 @@ async function callApi(passcode, method, body) {
     // Not JSON: the API isn't there (e.g. running without Netlify Functions)
     return { ok: false, problem: 'error' }
   }
-  if (res.ok && data && isValidTodos(data.todos)) return { ok: true, todos: data.todos }
+  if (res.ok && data && isValidTodos(data.todos)) return { ok: true, list: toList(data) }
   if (res.status === 401) return { ok: false, problem: 'unauthorized' }
   if (res.status === 503) return { ok: false, problem: 'not_configured' }
   if (res.status === 400) return { ok: false, problem: 'rejected' }
@@ -71,7 +73,7 @@ async function callApi(passcode, method, body) {
 export default function useSharedList(active) {
   const [passcode, setPasscode] = useState(() => readStorage(PASSCODE_KEY) || '')
   const [initialCache] = useState(loadCache)
-  const [serverTodos, setServerTodos] = useState(initialCache.todos)
+  const [serverList, setServerList] = useState(initialCache.list)
   const [pending, setPendingState] = useState(initialCache.pending)
   const [status, setStatus] = useState('idle')
 
@@ -85,11 +87,12 @@ export default function useSharedList(active) {
     setPendingState(next)
   }
 
-  const todos = useMemo(() => applyOps(serverTodos, pending), [serverTodos, pending])
+  // What's on screen: the last list from the server plus this phone's unsent changes
+  const list = useMemo(() => applyOps(serverList, pending), [serverList, pending])
 
   useEffect(() => {
-    writeStorage(CACHE_KEY, JSON.stringify({ todos: serverTodos, pending }))
-  }, [serverTodos, pending])
+    writeStorage(CACHE_KEY, JSON.stringify({ ...serverList, pending }))
+  }, [serverList, pending])
 
   const sync = useCallback(async () => {
     const code = passcodeRef.current
@@ -110,7 +113,7 @@ export default function useSharedList(active) {
       if (result.ok) {
         // Changes made while the request was in flight stay pending and are sent next
         if (batch.length) setPending(pendingRef.current.slice(batch.length))
-        setServerTodos(result.todos)
+        setServerList(result.list)
         setStatus('ok')
         succeeded = true
       } else if (result.problem === 'rejected') {
@@ -143,7 +146,7 @@ export default function useSharedList(active) {
     writeStorage(PASSCODE_KEY, trimmed)
     passcodeRef.current = trimmed
     setPasscode(trimmed)
-    setServerTodos(result.todos)
+    setServerList(result.list)
     setStatus('ok')
     if (pendingRef.current.length) sync()
     return result
@@ -171,7 +174,8 @@ export default function useSharedList(active) {
   }, [active, passcode, sync])
 
   return {
-    todos,
+    todos: list.todos,
+    aisles: list.aisles,
     status,
     hasPasscode: Boolean(passcode),
     pendingCount: pending.length,

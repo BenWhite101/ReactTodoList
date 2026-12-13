@@ -8,15 +8,15 @@ const PASSCODE = 'carrots'
 // A tiny stand-in for the Netlify Function
 let server
 function installFakeServer(initialTodos = []) {
-  server = { todos: initialTodos, requests: [] }
+  server = { todos: initialTodos, aisles: {}, requests: [] }
   global.fetch = vi.fn(async (url, options = {}) => {
     const method = options.method || 'GET'
     const body = options.body ? JSON.parse(options.body) : null
     server.requests.push({ method, body })
     const reply = (status, data) => ({ ok: status < 400, status, json: async () => data })
     if (options.headers['x-shared-passcode'] !== PASSCODE) return reply(401, { error: 'unauthorized' })
-    if (method === 'POST') server.todos = applyOps(server.todos, body.ops)
-    return reply(200, { todos: server.todos })
+    if (method === 'POST') Object.assign(server, applyOps({ todos: server.todos, aisles: server.aisles }, body.ops))
+    return reply(200, { todos: server.todos, aisles: server.aisles })
   })
 }
 
