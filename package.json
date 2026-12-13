@@ -5,6 +5,7 @@
   "dependencies": {
     "@hugeicons/core-free-icons": "^3.1.1",
     "@hugeicons/react": "^1.1.4",
+    "@netlify/blobs": "^11.1.13",
     "react": "^16.14.0",
     "react-dom": "^16.14.0",
     "uuid": "^11.1.0"
