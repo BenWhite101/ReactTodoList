@@ -92,12 +92,12 @@ test('keeps changes made offline and sends them when back online', async () => {
   const input = screen.getByLabelText('Add an item')
   fireEvent.change(input, { target: { value: 'Offline apples' } })
   fireEvent.keyDown(input, { key: 'Enter' })
-  expect(await screen.findByText(/offline, will sync/)).toBeInTheDocument()
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/will sync when you're back online/))
   expect(screen.getByText('Offline apples')).toBeInTheDocument()
   expect(JSON.parse(localStorage.getItem('todoApp.shared')).pending).toHaveLength(1)
 
   global.fetch = onlineFetch
   window.dispatchEvent(new Event('online'))
   await waitFor(() => expect(server.todos.map(todo => todo.name)).toContain('Offline apples'))
-  await waitFor(() => expect(screen.queryByText(/offline/)).toBeNull())
+  await waitFor(() => expect(screen.queryByRole('status')).toBeNull())
 })
