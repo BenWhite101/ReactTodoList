@@ -1,6 +1,8 @@
 import React, {useState, useRef, useEffect, useLayoutEffect} from 'react';
 import { v4 as uuidv4 } from 'uuid'
 import TodoList from './TodoList'
+import { applyOps, isValidTodos, LIMITS } from './listOps'
+import useSharedList from './useSharedList'
 import groceryData from './groceryItems.json'
 import { HugeiconsIcon } from '@hugeicons/react'
 import {
@@ -129,12 +131,8 @@ const GROCERY_ICON_MAP = {
   YogurtIcon
 }
 
-function isValidTodos(value) {
-  return Array.isArray(value) && value.every(item => item && typeof item.id === 'string' && typeof item.name === 'string' && typeof item.complete === 'boolean')
-}
-
 function loadState() {
-  const fallback = { todos: [], theme: 'purple' }
+  const fallback = { todos: [], theme: 'purple', activeList: 'local' }
   let parsed = null
   try {
     const raw = localStorage.getItem(LOCAL_STORAGE_STATE_KEY)
@@ -146,7 +144,8 @@ function loadState() {
   if (parsed && parsed.version === STORAGE_VERSION) {
     const nextTodos = isValidTodos(parsed.todos) ? parsed.todos : fallback.todos
     const nextTheme = THEMES.some(themeOption => themeOption.id === parsed.theme) ? parsed.theme : fallback.theme
-    return { todos: nextTodos, theme: nextTheme }
+    const nextActiveList = parsed.activeList === 'shared' ? 'shared' : 'local'
+    return { todos: nextTodos, theme: nextTheme, activeList: nextActiveList }
   }
 
   // Migration from legacy keys
@@ -164,7 +163,7 @@ function loadState() {
   }
 
   const migratedTodos = isValidTodos(legacyTodos) ? legacyTodos : fallback.todos
-  return { todos: migratedTodos, theme: legacyTheme || fallback.theme }
+  return { todos: migratedTodos, theme: legacyTheme || fallback.theme, activeList: fallback.activeList }
 }
 
 function App() {
@@ -180,17 +179,34 @@ function App() {
   const [expandedGroups, setExpandedGroups] = useState([])
   const [searchTerm, setSearchTerm] = useState('')
   const [theme, setTheme] = useState(initialState.theme)
+  const [activeList, setActiveList] = useState(initialState.activeList)
+  const [passcodeInput, setPasscodeInput] = useState('')
+  const [passcodeError, setPasscodeError] = useState('')
+  const [joining, setJoining] = useState(false)
   const closeTimerRef = useRef(null)
   const groceryGroups = groceryData.groups || []
 
+  const shared = useSharedList(activeList === 'shared')
+  const isShared = activeList === 'shared'
+  // The list on screen: this phone's own list, or the shared one
+  const currentTodos = isShared ? shared.todos : todos
 
+  // Every change to a list goes through here as ops (see listOps.js)
+  function dispatch(ops) {
+    if (isShared) {
+      shared.apply(ops)
+    } else {
+      setTodos(prevTodos => applyOps(prevTodos, ops))
+    }
+  }
 
-  // Persist todos and theme
+  // Persist this phone's list, theme and which list is open (the shared list is cached separately)
   useEffect(() => {
     const nextState = {
       version: STORAGE_VERSION,
       todos,
       theme,
+      activeList,
       updatedAt: new Date().toISOString()
     }
     try {
@@ -203,7 +219,7 @@ function App() {
         // Ignore backup failures
       }
     }
-  }, [todos, theme])
+  }, [todos, theme, activeList])
   // Layout effect so the theme class is applied before the browser paints
   useLayoutEffect(() => {
     document.body.className = theme
@@ -226,18 +242,13 @@ function App() {
 
 
   function toggleTodo(id){
-    setTodos(prevTodos => prevTodos.map(todo => (
-      todo.id === id ? { ...todo, complete: !todo.complete } : todo
-    )))
+    const todo = currentTodos.find(item => item.id === id)
+    if (!todo) return
+    dispatch([{ type: 'setComplete', id, complete: !todo.complete }])
   }
 
   function updateTodoName(id, name) {
-    setTodos(prevTodos => {
-      return prevTodos.map(todo => {
-        if (todo.id !== id) return todo
-        return { ...todo, name }
-      })
-    })
+    dispatch([{ type: 'rename', id, name: name.slice(0, LIMITS.maxNameLength) }])
   }
 
   function handleEditSubmit() {
@@ -247,19 +258,17 @@ function App() {
   }
 
   function handleAddTodo(e) {
-    const name = todoNameRef.current.value
+    const name = todoNameRef.current.value.trim()
     if (name === '') return
     const id = uuidv4()
-    setTodos(prevTodos => {
-      return [...prevTodos, {id: id, name: name, complete: false}]
-    })
+    dispatch([{ type: 'add', id, name: name.slice(0, LIMITS.maxNameLength) }])
     setLastAddedId(id)
     todoNameRef.current.value = ''
     todoNameRef.current.focus();
   }
 
   function handleClearTodos() {
-    setTodos(prevTodos => prevTodos.filter(todo => !todo.complete))
+    dispatch([{ type: 'clearDone' }])
   }
 
 
@@ -297,8 +306,11 @@ function App() {
 
   function handleNewList() {
     // Easy to hit by accident on a phone, so confirm before wiping a non-empty list
-    if (todos.length > 0 && !window.confirm('Start a new list? This removes every item.')) return
-    setTodos([])
+    const message = isShared
+      ? 'Start a new shared list? This removes every item for both of you.'
+      : 'Start a new list? This removes every item.'
+    if (currentTodos.length > 0 && !window.confirm(message)) return
+    dispatch([{ type: 'clearAll' }])
     closeMenu()
   }
 
@@ -319,15 +331,58 @@ function App() {
     setMenuScreen('root')
   }
 
+  function openPasscodeScreen() {
+    setPasscodeError('')
+    setPasscodeInput('')
+    setMenuScreen('shared')
+    if (!menuOpen || menuClosing) openMenu()
+  }
+
+  function showList(nextList) {
+    if (nextList === 'shared' && (!shared.hasPasscode || shared.status === 'unauthorized')) {
+      openPasscodeScreen()
+      return
+    }
+    setActiveList(nextList)
+    if (menuOpen) closeMenu()
+  }
+
+  function handleHeaderListClick() {
+    if (isShared && shared.status === 'unauthorized') {
+      openPasscodeScreen()
+      return
+    }
+    showList(isShared ? 'local' : 'shared')
+  }
+
+  async function handleJoinShared(e) {
+    if (e) e.preventDefault()
+    if (joining) return
+    setJoining(true)
+    setPasscodeError('')
+    const result = await shared.join(passcodeInput)
+    setJoining(false)
+    if (result.ok) {
+      setPasscodeInput('')
+      setActiveList('shared')
+      closeMenu()
+      return
+    }
+    const messages = {
+      unauthorized: "That passcode didn't work. Check it and try again.",
+      not_configured: "The shared list isn't set up yet. Add SHARED_LIST_PASSCODE in Netlify first.",
+      offline: "You're offline. Connect to the internet and try again.",
+      error: "Couldn't reach the shared list. Try again in a moment."
+    }
+    setPasscodeError(messages[result.problem] || messages.error)
+  }
+
   function toggleGroceryItem(groupId, item) {
     const groceryId = `grocery:${groupId}:${item.id}`
-    setTodos(prevTodos => {
-      const exists = prevTodos.some(todo => todo.id === groceryId)
-      if (exists) {
-        return prevTodos.filter(todo => todo.id !== groceryId)
-      }
-      return [...prevTodos, { id: groceryId, name: item.name, complete: false, source: 'grocery' }]
-    })
+    const exists = currentTodos.some(todo => todo.id === groceryId)
+    dispatch([exists
+      ? { type: 'remove', id: groceryId }
+      : { type: 'add', id: groceryId, name: item.name, source: 'grocery' }])
   }
 
   function toggleGroup(groupId) {
@@ -357,13 +412,26 @@ function App() {
   const menuTitle = (() => {
     if (menuScreen === 'theme') return 'Choose theme'
     if (menuScreen === 'select') return 'Produce List'
+    if (menuScreen === 'shared') return 'Shared list'
     return 'Menu'
   })()
 
   const menuIndex = (() => {
     if (menuScreen === 'theme') return 1
     if (menuScreen === 'select') return 2
+    if (menuScreen === 'shared') return 3
     return 0
+  })()
+
+  // Shown next to the list name in the header when the shared list needs attention
+  const sharedProblem = (() => {
+    if (!isShared) return ''
+    if (shared.status === 'loading' && shared.todos.length === 0) return 'loading…'
+    if (shared.status === 'offline') return shared.pendingCount > 0 ? 'offline, will sync' : 'offline'
+    if (shared.status === 'unauthorized') return 'enter passcode'
+    if (shared.status === 'not_configured') return 'not set up'
+    if (shared.status === 'error') return "can't connect"
+    return ''
   })()
 
   useEffect(() => {
@@ -392,7 +460,23 @@ function App() {
         </svg>
       </button>
       <h1>Shopix</h1>
-      <div className="amount"><span>{todos.filter(todo => !todo.complete).length}</span> left</div>
+      <button
+        type="button"
+        className={`list-switch ${isShared ? 'is-shared' : ''}`}
+        onClick={handleHeaderListClick}
+        aria-label={isShared ? 'Showing the shared list. Switch to my list' : 'Showing my list. Switch to the shared list'}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          {isShared ? (
+            <path d="M16 11a3 3 0 100-6 3 3 0 000 6zm-8 0a3 3 0 100-6 3 3 0 000 6zm0 2c-2.7 0-6 1.3-6 3.5V19h12v-2.5C14 14.3 10.7 13 8 13zm8 0c-.4 0-.8 0-1.2.1 1.3.9 2.2 2 2.2 3.4V19h5v-2.5c0-2.2-3.3-3.5-6-3.5z" />
+          ) : (
+            <path d="M12 12a4 4 0 100-8 4 4 0 000 8zm0 2c-3.3 0-8 1.7-8 4.5V20h16v-1.5c0-2.8-4.7-4.5-8-4.5z" />
+          )}
+        </svg>
+        <span>{isShared ? 'Shared list' : 'My list'}</span>
+        {sharedProblem && <span className="list-switch-status">· {sharedProblem}</span>}
+      </button>
+      <div className="amount"><span>{currentTodos.filter(todo => !todo.complete).length}</span> left</div>
     </header>
       {menuOpen && (
         <>
@@ -416,6 +500,24 @@ function App() {
             <div className="menu-panel-body">
               <div className="menu-panel-track" style={{ transform: `translateX(-${menuIndex * 100}%)` }}>
                 <div className="menu-view menu-view-root">
+                  <div className="list-toggle" role="group" aria-label="Which list to show">
+                    <button
+                      type="button"
+                      className={`list-toggle-option ${!isShared ? 'active' : ''}`}
+                      aria-pressed={!isShared}
+                      onClick={() => showList('local')}
+                    >
+                      My list
+                    </button>
+                    <button
+                      type="button"
+                      className={`list-toggle-option ${isShared ? 'active' : ''}`}
+                      aria-pressed={isShared}
+                      onClick={() => showList('shared')}
+                    >
+                      Shared list
+                    </button>
+                  </div>
                   <button className="menu-item" onClick={handleNewList}>
                     <span className="menu-item-icon" aria-hidden="true">
                       <svg viewBox="0 0 24 24" focusable="false">
@@ -508,7 +610,7 @@ function App() {
                             <div className="menu-item-grid">
                               {group.items.map(item => {
                                 const groceryId = `grocery:${group.id}:${item.id}`
-                                const isSelected = todos.some(todo => todo.id === groceryId)
+                                const isSelected = currentTodos.some(todo => todo.id === groceryId)
                                 return (
                                   <button
                                     key={item.id}
@@ -543,14 +645,45 @@ function App() {
                   </div>
                   </div>
                 </div>
+                <div className="menu-view menu-view-shared">
+                  <form className="shared-join" onSubmit={handleJoinShared}>
+                    <p className="shared-join-intro">
+                      One list you can both edit from your phones. Enter the shared passcode once and this phone will remember it.
+                    </p>
+                    <label className="shared-join-label" htmlFor="shared-passcode">Passcode</label>
+                    <input
+                      id="shared-passcode"
+                      className="shared-join-input"
+                      type="password"
+                      value={passcodeInput}
+                      onChange={(e) => setPasscodeInput(e.target.value)}
+                      autoComplete="off"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      enterkeyhint="go"
+                    />
+                    {passcodeError && <p className="shared-join-error" role="alert">{passcodeError}</p>}
+                    <button type="submit" className="shared-join-button" disabled={joining || !passcodeInput.trim()}>
+                      {joining ? 'Checking…' : 'Join shared list'}
+                    </button>
+                  </form>
+                </div>
               </div>
             </div>
           </div>
         </>
       )}
     <div className="todoList">
+      {isShared && currentTodos.length === 0 && (
+        <p className="list-empty">
+          {shared.status === 'loading'
+            ? 'Loading the shared list…'
+            : 'The shared list is empty. Anything you add here shows up on both phones.'}
+        </p>
+      )}
       <TodoList
-        todos={todos}
+        todos={currentTodos}
         toggleTodo={toggleTodo}
         updateTodoName={updateTodoName}
         onEditSubmit={handleEditSubmit}
@@ -571,7 +704,7 @@ function App() {
 
       <div className="actions">
         
-        <button className="btn clear" onClick={handleClearTodos} disabled={!todos.some(todo => todo.complete)}>Clear done</button>
+        <button className="btn clear" onClick={handleClearTodos} disabled={!currentTodos.some(todo => todo.complete)}>Clear done</button>
         <button className="btn add" onClick={handleAddTodo}>Add</button>
       </div>
       

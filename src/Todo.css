@@ -39,6 +39,48 @@ body * {
   margin: 0;
   font: inherit;
 }
+/* "My list" / "Shared list" pill under the title; tap to switch lists */
+.list-switch {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  margin-top: 2px;
+  padding: 4px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  color: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+.list-switch svg {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+  flex: none;
+}
+.list-switch-status {
+  font-weight: 400;
+  opacity: 0.85;
+}
+.list-switch:active {
+  background: rgba(255, 255, 255, 0.3);
+}
+body.white .list-switch {
+  background: rgba(0, 0, 0, 0.06);
+}
+.list-empty {
+  margin: 10px 0 0;
+  text-align: center;
+  font-size: 16px;
+  line-height: 1.5;
+  opacity: 0.85;
+}
 /* Header / scrolling list / toolbar stacked in a column that fills the visible screen */
 #root {
   max-width: 600px;
@@ -229,6 +271,87 @@ body * {
   width: 100%;
   height: 100%;
   min-height: 0;
+}
+.list-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 6px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.06);
+}
+.list-toggle-option {
+  appearance: none;
+  -webkit-appearance: none;
+  min-height: 40px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: inherit;
+  font-size: 15px;
+  cursor: pointer;
+  transition: background-color 0.2s ease, box-shadow 0.2s ease;
+}
+.list-toggle-option.active {
+  background: white;
+  font-weight: 600;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+}
+.shared-join {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.shared-join-intro {
+  margin: 0 0 6px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #555;
+}
+.shared-join-label {
+  font-size: 14px;
+  font-weight: 500;
+}
+.shared-join-input {
+  /* 16px stops iOS zooming in on focus */
+  font-size: 16px;
+  padding: 12px 14px;
+  border: 1px solid #d9d9d9;
+  border-radius: 12px;
+  color: #252525;
+  background: white;
+  transition: border-color 0.2s ease;
+}
+.shared-join-input:focus {
+  border-color: #252525;
+}
+.shared-join-input:focus-visible {
+  outline: none;
+}
+.shared-join-error {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: #c62828;
+}
+.shared-join-button {
+  appearance: none;
+  -webkit-appearance: none;
+  margin-top: 6px;
+  min-height: 48px;
+  border: 0;
+  border-radius: 50px;
+  background: #252525;
+  color: white;
+  font-size: 16px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: opacity 0.2s ease;
+}
+.shared-join-button:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 .menu-theme-list {
   display: flex;
