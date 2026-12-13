@@ -3,6 +3,7 @@
     {
       "id": "protein",
       "name": "Protein",
+      "keywords": ["beef", "steak", "chicken", "chicken thighs", "chicken wings", "pork", "pork chops", "lamb", "bacon", "ham", "turkey", "salmon", "cod", "haddock", "prawns", "mince", "burgers", "meatballs", "chorizo", "salami", "duck", "gammon", "tofu", "quorn", "fish fingers"],
       "items": [
         { "id": "mince", "name": "Mince Beef", "icon": "SteakIcon" },
         { "id": "chicken-breast", "name": "Chicken Breast", "icon": "ChickenThighsIcon" },
@@ -17,6 +18,7 @@
     {
       "id": "dairy",
       "name": "Dairy",
+      "keywords": ["semi skimmed", "skimmed milk", "whole milk", "oat milk", "almond milk", "cream", "double cream", "single cream", "sour cream", "creme fraiche", "cheddar", "mozzarella", "parmesan", "feta", "halloumi", "cream cheese", "yoghurt", "margarine", "custard"],
       "items": [
         { "id": "milk", "name": "Milk", "icon": "MilkCartonIcon" },
         { "id": "eggs", "name": "Eggs", "icon": "EggsIcon" },
@@ -32,11 +34,9 @@
     {
       "id": "vegetables",
       "name": "Vegetables",
+      "keywords": ["veg", "vegetables", "potato", "sweet potato", "carrot", "onion", "spring onion", "garlic", "pepper", "salad", "rocket", "courgette", "aubergine", "celery", "sweetcorn", "cabbage", "kale", "ginger", "avocado", "herbs", "coriander", "parsley", "basil", "beetroot", "swede", "chilli", "green beans", "peas"],
       "items": [
-        { "id": "apples", "name": "Apples", "icon": "Apple01Icon" },
-        { "id": "bananas", "name": "Bananas", "icon": "BananaIcon" },
         { "id": "onions", "name": "Onions", "icon": "CarrotIcon" },
-
         { "id": "tomatoes", "name": "Tomatoes", "icon": "CarrotIcon" },
         { "id": "cucumber", "name": "Cucumber", "icon": "CarrotIcon" },
         { "id": "red-onion", "name": "Red Onion", "icon": "CarrotIcon" },
@@ -61,12 +61,12 @@
     {
       "id": "bakery",
       "name": "Bakery",
+      "keywords": ["bread", "loaf", "rolls", "bread rolls", "bagels", "wraps", "pitta", "naan", "baguette", "muffins", "cake", "brioche", "sourdough"],
       "items": [
         { "id": "bread", "name": "Bread", "icon": "Bread04Icon" },
         { "id": "croiss", "name": "Croissants", "icon": "CroissantIcon" },
         { "id": "crumpet", "name": "Crumpets", "icon": "Bread03Icon" },
         { "id": "tortillas", "name": "Tortillas", "icon": "Taco01Icon" },
-
         { "id": "buns", "name": "Buns", "icon": "Bread04Icon" },
         { "id": "toast", "name": "Toast", "icon": "Bread03Icon" },
         { "id": "polish-bread", "name": "Polish Bread", "icon": "Bread04Icon" },
@@ -79,7 +79,10 @@
     {
       "id": "fruits",
       "name": "Fruits",
+      "keywords": ["fruit", "apple", "banana", "lemon", "lime", "mango", "pineapple", "melon", "peach", "plum", "cherries", "raspberries", "satsumas", "clementines", "nectarines", "berries", "grapefruit"],
       "items": [
+        { "id": "apples", "name": "Apples", "icon": "Apple01Icon" },
+        { "id": "bananas", "name": "Bananas", "icon": "BananaIcon" },
         { "id": "blueberries", "name": "Blueberries", "icon": "Apple01Icon" },
         { "id": "strawberries", "name": "Strawberries", "icon": "Apple01Icon" },
         { "id": "kiwi", "name": "Kiwi", "icon": "Apple01Icon" },
@@ -94,6 +97,8 @@
     {
       "id": "pets",
       "name": "Pets",
+      "keywords": ["cat food", "dog food", "cat litter", "litter", "pet food"],
+      "strong": ["cat", "dog", "pet", "kitten", "puppy"],
       "items": [
         { "id": "tortoise-food", "name": "Tortoise Food", "icon": "FishFoodIcon" },
         { "id": "wet-food", "name": "Wet Food", "icon": "FishFoodIcon" },
@@ -104,6 +109,7 @@
     {
       "id": "cleaning",
       "name": "Cleaning",
+      "keywords": ["bin bags", "bin liners", "kitchen roll", "toilet roll", "toilet paper", "loo roll", "tissues", "sponges", "cloths", "washing up liquid", "dishwasher tablets", "washing powder", "laundry", "detergent", "spray", "foil", "cling film", "baking paper", "wipes", "freezer bags", "sandwich bags"],
       "items": [
         { "id": "dish-washing-liquid", "name": "Dish Washing Liquid", "icon": "DetergentIcon" },
         { "id": "fabric-softener", "name": "Fabric Softener", "icon": "DetergentIcon" },
@@ -118,6 +124,8 @@
     {
       "id": "canned-food",
       "name": "Canned Food",
+      "keywords": ["baked beans", "tuna", "soup", "chickpeas", "spaghetti hoops", "canned tomatoes"],
+      "strong": ["tin", "tinned", "canned"],
       "items": [
         { "id": "chopped-tomatoes", "name": "Chopped Tomatoes", "icon": "SodaCanIcon" },
         { "id": "tomato-puree", "name": "Tomato Puree", "icon": "SodaCanIcon" },
@@ -132,6 +140,7 @@
     {
       "id": "jars-and-pots",
       "name": "Jars & Pots",
+      "keywords": ["mayo", "mayonnaise", "pesto", "honey", "peanut butter", "nutella", "salsa", "curry paste", "pasta sauce", "sauce", "gravy", "vinegar", "oil", "olive oil", "soy sauce", "relish", "marmalade", "chutney"],
       "items": [
         { "id": "jam", "name": "Jam", "icon": "JarIcon" },
         { "id": "sour-pickles", "name": "Sour Pickles", "icon": "JarIcon" },
@@ -149,6 +158,7 @@
     {
       "id": "grains",
       "name": "Grains",
+      "keywords": ["pasta", "spaghetti", "penne", "fusilli", "couscous", "quinoa", "flour", "cereal", "cornflakes", "granola", "muesli", "lentils", "sugar"],
       "items": [
         { "id": "rice", "name": "Rice", "icon": "RiceBowl01Icon" },
         { "id": "oats", "name": "Oats", "icon": "MilkOatIcon" },
@@ -164,6 +174,7 @@
     {
       "id": "drinks",
       "name": "Drinks",
+      "keywords": ["juice", "orange juice", "apple juice", "coke", "cola", "lemonade", "beer", "wine", "tea bags", "sparkling water", "fizzy water", "smoothie", "energy drink"],
       "items": [
         { "id": "coffee", "name": "Coffee", "icon": "Coffee01Icon" },
         { "id": "water", "name": "Water", "icon": "WaterEnergyIcon" },
@@ -177,6 +188,7 @@
     {
       "id": "sweets",
       "name": "Sweets",
+      "keywords": ["crisps", "sweets", "cookies", "ice cream", "haribo", "snacks"],
       "items": [
         { "id": "jellies", "name": "Jellies", "icon": "CottonCandyIcon" },
         { "id": "chocolate", "name": "Chocolate", "icon": "ChocolateIcon" },

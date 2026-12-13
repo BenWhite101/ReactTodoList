@@ -62,7 +62,7 @@ test('rejects a missing or wrong passcode', async () => {
 })
 
 test('starts empty, then saves and returns changes', async () => {
-  expect(await call('GET')).toEqual({ status: 200, body: { todos: [] } })
+  expect(await call('GET')).toEqual({ status: 200, body: { todos: [], aisles: {} } })
 
   const added = await call('POST', { body: { ops: [
     { type: 'add', id: 'a', name: 'Milk' },
@@ -118,4 +118,19 @@ test('rejects malformed changes', async () => {
   expect((await call('POST', { body: { ops: [{ type: 'explode' }] } })).status).toBe(400)
   expect((await call('POST', { body: { nope: true } })).status).toBe(400)
   expect((await call('PUT', { body: { ops: [] } })).status).toBe(405)
+})
+
+test('stores aisle corrections with the shared list', async () => {
+  const res = await call('POST', { body: { ops: [{ type: 'setAisle', key: 'kitchen roll', aisle: 'cleaning' }] } })
+  expect(res.body.aisles).toEqual({ 'kitchen roll': 'cleaning' })
+  expect((await call('GET')).body.aisles).toEqual({ 'kitchen roll': 'cleaning' })
+
+  await call('POST', { body: { ops: [{ type: 'setAisle', key: 'kitchen roll', aisle: null }] } })
+  expect((await call('GET')).body.aisles).toEqual({})
+  expect((await call('POST', { body: { ops: [{ type: 'setAisle', key: 'x', aisle: 'Not An Aisle!' }] } })).status).toBe(400)
+})
+
+test('reads lists saved before aisle corrections existed', async () => {
+  blobs.entries.set('list', { body: JSON.stringify({ todos: [{ id: 'a', name: 'Milk', complete: false }] }), etag: '"old"' })
+  expect((await call('GET')).body).toEqual({ todos: [{ id: 'a', name: 'Milk', complete: false }], aisles: {} })
 })

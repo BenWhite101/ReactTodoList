@@ -1,7 +1,9 @@
 import React, {useState, useRef, useEffect, useLayoutEffect} from 'react';
 import { v4 as uuidv4 } from 'uuid'
 import TodoList from './TodoList'
-import { applyOps, isValidTodos, LIMITS } from './listOps'
+import { applyOps, isValidTodos, isValidAisles, LIMITS } from './listOps'
+import { AISLES, aisleForTodo, findProduceTodo, normalizeName } from './aisles'
+import GroupedTodoList from './GroupedTodoList'
 import useSharedList from './useSharedList'
 import groceryData from './groceryItems.json'
 import { HugeiconsIcon } from '@hugeicons/react'
@@ -132,7 +134,7 @@ const GROCERY_ICON_MAP = {
 }
 
 function loadState() {
-  const fallback = { todos: [], theme: 'purple', activeList: 'local' }
+  const fallback = { todos: [], aisles: {}, theme: 'purple', activeList: 'local', listView: 'standard' }
   let parsed = null
   try {
     const raw = localStorage.getItem(LOCAL_STORAGE_STATE_KEY)
@@ -145,7 +147,13 @@ function loadState() {
     const nextTodos = isValidTodos(parsed.todos) ? parsed.todos : fallback.todos
     const nextTheme = THEMES.some(themeOption => themeOption.id === parsed.theme) ? parsed.theme : fallback.theme
     const nextActiveList = parsed.activeList === 'shared' ? 'shared' : 'local'
-    return { todos: nextTodos, theme: nextTheme, activeList: nextActiveList }
+    return {
+      todos: nextTodos,
+      aisles: isValidAisles(parsed.aisles) ? parsed.aisles : fallback.aisles,
+      theme: nextTheme,
+      activeList: nextActiveList,
+      listView: parsed.listView === 'aisles' ? 'aisles' : fallback.listView
+    }
   }
 
   // Migration from legacy keys
@@ -163,14 +171,15 @@ function loadState() {
   }
 
   const migratedTodos = isValidTodos(legacyTodos) ? legacyTodos : fallback.todos
-  return { todos: migratedTodos, theme: legacyTheme || fallback.theme, activeList: fallback.activeList }
+  return { ...fallback, todos: migratedTodos, theme: legacyTheme || fallback.theme }
 }
 
 function App() {
   // Read saved state before the first render so the saved theme and list show immediately
   // (and the save effect never writes an empty list over the stored one)
   const [initialState] = useState(loadState)
-  const [todos, setTodos] =  useState(initialState.todos)
+  // This phone's own list: items plus its aisle corrections
+  const [localList, setLocalList] = useState(() => ({ todos: initialState.todos, aisles: initialState.aisles }))
   const todoNameRef = useRef() // Give access to input element
   const [lastAddedId, setLastAddedId] = useState(null)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -180,6 +189,8 @@ function App() {
   const [searchTerm, setSearchTerm] = useState('')
   const [theme, setTheme] = useState(initialState.theme)
   const [activeList, setActiveList] = useState(initialState.activeList)
+  const [listView, setListView] = useState(initialState.listView)
+  const [aislePickerTodo, setAislePickerTodo] = useState(null)
   const [passcodeInput, setPasscodeInput] = useState('')
   const [passcodeError, setPasscodeError] = useState('')
   const [joining, setJoining] = useState(false)
@@ -189,14 +200,15 @@ function App() {
   const shared = useSharedList(activeList === 'shared')
   const isShared = activeList === 'shared'
   // The list on screen: this phone's own list, or the shared one
-  const currentTodos = isShared ? shared.todos : todos
+  const currentTodos = isShared ? shared.todos : localList.todos
+  const currentAisles = isShared ? shared.aisles : localList.aisles
 
   // Every change to a list goes through here as ops (see listOps.js)
   function dispatch(ops) {
     if (isShared) {
       shared.apply(ops)
     } else {
-      setTodos(prevTodos => applyOps(prevTodos, ops))
+      setLocalList(prevList => applyOps(prevList, ops))
     }
   }
 
@@ -204,9 +216,11 @@ function App() {
   useEffect(() => {
     const nextState = {
       version: STORAGE_VERSION,
-      todos,
+      todos: localList.todos,
+      aisles: localList.aisles,
       theme,
       activeList,
+      listView,
       updatedAt: new Date().toISOString()
     }
     try {
@@ -219,7 +233,7 @@ function App() {
         // Ignore backup failures
       }
     }
-  }, [todos, theme, activeList])
+  }, [localList, theme, activeList, listView])
   // Layout effect so the theme class is applied before the browser paints
   useLayoutEffect(() => {
     document.body.className = theme
@@ -327,6 +341,27 @@ function App() {
     setMenuScreen('select')
   }
 
+  function toggleListView() {
+    setListView(view => (view === 'aisles' ? 'standard' : 'aisles'))
+  }
+
+  // Remembers the chosen aisle for this item name on the current list (shared corrections
+  // are stored with the shared list, so both phones learn them)
+  function chooseAisle(aisleId) {
+    const todo = aislePickerTodo
+    setAislePickerTodo(null)
+    if (!todo) return
+    const automatic = aisleForTodo(todo, {})
+    dispatch([{ type: 'setAisle', key: normalizeName(todo.name), aisle: aisleId === automatic ? null : aisleId }])
+  }
+
+  useEffect(() => {
+    if (!aislePickerTodo) return undefined
+    const closeOnEscape = e => { if (e.key === 'Escape') setAislePickerTodo(null) }
+    document.addEventListener('keydown', closeOnEscape)
+    return () => document.removeEventListener('keydown', closeOnEscape)
+  }, [aislePickerTodo])
+
   function handleMenuBack() {
     setMenuScreen('root')
   }
@@ -378,11 +413,10 @@ function App() {
   }
 
   function toggleGroceryItem(groupId, item) {
-    const groceryId = `grocery:${groupId}:${item.id}`
-    const exists = currentTodos.some(todo => todo.id === groceryId)
-    dispatch([exists
-      ? { type: 'remove', id: groceryId }
-      : { type: 'add', id: groceryId, name: item.name, source: 'grocery' }])
+    const existing = findProduceTodo(currentTodos, item.id)
+    dispatch([existing
+      ? { type: 'remove', id: existing.id }
+      : { type: 'add', id: `grocery:${groupId}:${item.id}`, name: item.name, source: 'grocery' }])
   }
 
   function toggleGroup(groupId) {
@@ -523,6 +557,23 @@ function App() {
                       Shared list
                     </button>
                   </div>
+                  <button
+                    type="button"
+                    className="menu-item menu-item-switch"
+                    role="switch"
+                    aria-checked={listView === 'aisles'}
+                    onClick={toggleListView}
+                  >
+                    <span className="menu-item-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" focusable="false">
+                        <path d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v4H4zM14 15h6v4h-6z" />
+                      </svg>
+                    </span>
+                    <span className="menu-item-label">Group by aisle</span>
+                    <span className={`switch ${listView === 'aisles' ? 'on' : ''}`} aria-hidden="true">
+                      <span className="switch-thumb"></span>
+                    </span>
+                  </button>
                   <button className="menu-item" onClick={handleNewList}>
                     <span className="menu-item-icon" aria-hidden="true">
                       <svg viewBox="0 0 24 24" focusable="false">
@@ -614,8 +665,7 @@ function App() {
                           {isExpanded && (
                             <div className="menu-item-grid">
                               {group.items.map(item => {
-                                const groceryId = `grocery:${group.id}:${item.id}`
-                                const isSelected = currentTodos.some(todo => todo.id === groceryId)
+                                const isSelected = Boolean(findProduceTodo(currentTodos, item.id))
                                 return (
                                   <button
                                     key={item.id}
@@ -695,13 +745,57 @@ function App() {
             : 'The shared list is empty. Anything you add here shows up on both phones.'}
         </p>
       )}
-      <TodoList
-        todos={currentTodos}
-        toggleTodo={toggleTodo}
-        updateTodoName={updateTodoName}
-        onEditSubmit={handleEditSubmit}
-      />  
+      {listView === 'aisles' ? (
+        <GroupedTodoList
+          todos={currentTodos}
+          aisles={currentAisles}
+          toggleTodo={toggleTodo}
+          updateTodoName={updateTodoName}
+          onEditSubmit={handleEditSubmit}
+          onLongPress={setAislePickerTodo}
+        />
+      ) : (
+        <TodoList
+          todos={currentTodos}
+          toggleTodo={toggleTodo}
+          updateTodoName={updateTodoName}
+          onEditSubmit={handleEditSubmit}
+        />
+      )}
     </div>
+    {aislePickerTodo && (
+      <div className="sheet-backdrop" onClick={() => setAislePickerTodo(null)}>
+        <div
+          className="sheet"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Choose an aisle for ${aislePickerTodo.name}`}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <p className="sheet-title">Move “{aislePickerTodo.name}” to…</p>
+          <div className="sheet-options">
+            {AISLES.map(aisle => {
+              const isCurrent = aisleForTodo(aislePickerTodo, currentAisles) === aisle.id
+              return (
+                <button
+                  key={aisle.id}
+                  type="button"
+                  className={`sheet-option ${isCurrent ? 'active' : ''}`}
+                  aria-pressed={isCurrent}
+                  onClick={() => chooseAisle(aisle.id)}
+                >
+                  {aisle.name}
+                </button>
+              )
+            })}
+          </div>
+          <p className="sheet-note">
+            {isShared ? 'Both phones will remember this.' : 'This phone will remember this.'}
+          </p>
+          <button type="button" className="sheet-cancel" onClick={() => setAislePickerTodo(null)}>Cancel</button>
+        </div>
+      </div>
+    )}
     <div className="toolbar">
     
       <input

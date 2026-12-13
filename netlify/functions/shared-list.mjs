@@ -1,14 +1,16 @@
 // The one shared shopping list, stored in Netlify Blobs.
 //
-//   GET  /api/shared-list               -> { todos }
-//   POST /api/shared-list  { ops: [] }  -> { todos }  (applies the changes, returns the new list)
+//   GET  /api/shared-list               -> { todos, aisles }
+//   POST /api/shared-list  { ops: [] }  -> { todos, aisles }  (applies the changes, returns the new list)
+//
+// `aisles` holds the aisle corrections made on the shared list, so both phones learn them.
 //
 // Every request needs the passcode set in the SHARED_LIST_PASSCODE environment variable,
 // sent in the "x-shared-passcode" header.
 
 import { getStore } from '@netlify/blobs'
 import { createHash, timingSafeEqual } from 'node:crypto'
-import { applyOps, isValidOp, isValidTodos, LIMITS } from '../../src/listOps.js'
+import { applyOps, isValidOp, toList, LIMITS } from '../../src/listOps.js'
 
 const STORE_NAME = 'shopix-shared-list'
 const MAX_WRITE_ATTEMPTS = 5
@@ -40,9 +42,8 @@ function listKey(context) {
 
 async function readList(store, key) {
   const entry = await store.getWithMetadata(key, { type: 'json' })
-  if (!entry) return { todos: [], etag: null }
-  const todos = entry.data && isValidTodos(entry.data.todos) ? entry.data.todos : []
-  return { todos, etag: entry.etag }
+  if (!entry) return { list: toList(null), etag: null }
+  return { list: toList(entry.data), etag: entry.etag }
 }
 
 export default async function handler(req, context) {
@@ -59,8 +60,8 @@ export default async function handler(req, context) {
   const key = listKey(context)
 
   if (req.method === 'GET') {
-    const { todos } = await readList(store, key)
-    return json({ todos })
+    const { list } = await readList(store, key)
+    return json(list)
   }
 
   if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405)
@@ -82,15 +83,15 @@ export default async function handler(req, context) {
   // Apply the changes to the latest saved list. If the other phone saved in between,
   // the conditional write fails and we retry on top of their version.
   for (let attempt = 0; attempt < MAX_WRITE_ATTEMPTS; attempt++) {
-    const { todos, etag } = await readList(store, key)
-    const next = applyOps(todos, ops)
-    if (JSON.stringify(next) === JSON.stringify(todos) && etag) return json({ todos })
+    const { list, etag } = await readList(store, key)
+    const next = applyOps(list, ops)
+    if (JSON.stringify(next) === JSON.stringify(list) && etag) return json(list)
 
-    const value = { todos: next, updatedAt: new Date().toISOString() }
+    const value = { ...next, updatedAt: new Date().toISOString() }
     const result = etag
       ? await store.setJSON(key, value, { onlyIfMatch: etag })
       : await store.setJSON(key, value, { onlyIfNew: true })
-    if (result.modified) return json({ todos: next })
+    if (result.modified) return json(next)
   }
   return json({ error: 'conflict' }, 409)
 }
