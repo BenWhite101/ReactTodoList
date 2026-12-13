@@ -1,5 +1,5 @@
-import React, {useState, useRef, useEffect} from 'react';
-import uuidv4 from 'uuid/v4' // library with func that generates random id
+import React, {useState, useRef, useEffect, useLayoutEffect} from 'react';
+import { v4 as uuidv4 } from 'uuid'
 import TodoList from './TodoList'
 import groceryData from './groceryItems.json'
 import { HugeiconsIcon } from '@hugeicons/react'
@@ -54,8 +54,6 @@ import {
   YogurtIcon
 } from '@hugeicons/core-free-icons'
 
-//useEffect - localstorage thing
-
 const LOCAL_STORAGE_KEY = 'todoApp.todos'
 const LOCAL_STORAGE_THEME_KEY = 'todoApp.theme'
 const LOCAL_STORAGE_STATE_KEY = 'todoApp.state'
@@ -70,6 +68,16 @@ const THEMES = [
   { id: 'black', label: 'Black' },
   { id: 'white', label: 'White' }
 ]
+// Header colour per theme, used for the mobile browser bar (<meta name="theme-color">)
+const THEME_COLORS = {
+  purple: '#8b08f7',
+  orange: '#FB8C00',
+  green: '#4CAF50',
+  blue: '#626fc1',
+  coral: '#e0522f',
+  black: '#111111',
+  white: '#ffffff'
+}
 const GROCERY_ICON_MAP = {
   Apple01Icon,
   BananaIcon,
@@ -160,8 +168,10 @@ function loadState() {
 }
 
 function App() {
-  //const [todos, setTodos] =  useState([{id: 1, name: 'Todo 1', complete: false}])
-  const [todos, setTodos] =  useState([])
+  // Read saved state before the first render so the saved theme and list show immediately
+  // (and the save effect never writes an empty list over the stored one)
+  const [initialState] = useState(loadState)
+  const [todos, setTodos] =  useState(initialState.todos)
   const todoNameRef = useRef() // Give access to input element
   const [lastAddedId, setLastAddedId] = useState(null)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -169,20 +179,13 @@ function App() {
   const [menuScreen, setMenuScreen] = useState('root')
   const [expandedGroups, setExpandedGroups] = useState([])
   const [searchTerm, setSearchTerm] = useState('')
-  const [theme, setTheme] = useState('purple')
+  const [theme, setTheme] = useState(initialState.theme)
   const closeTimerRef = useRef(null)
   const groceryGroups = groceryData.groups || []
 
 
 
-  //Storing
-  useEffect(() => { // call once - this is for refreshing page persist
-    const state = loadState()
-    setTodos(state.todos)
-    setTheme(state.theme)
-  }, [])
-
-  //Getting our todos
+  // Persist todos and theme
   useEffect(() => {
     const nextState = {
       version: STORAGE_VERSION,
@@ -201,10 +204,12 @@ function App() {
       }
     }
   }, [todos, theme])
-  useEffect(() => {
-    const element = document.getElementById("body");
-    if (element) {
-      element.className = theme
+  // Layout effect so the theme class is applied before the browser paints
+  useLayoutEffect(() => {
+    document.body.className = theme
+    const themeColorMeta = document.querySelector('meta[name="theme-color"]')
+    if (themeColorMeta) {
+      themeColorMeta.setAttribute('content', THEME_COLORS[theme] || THEME_COLORS.purple)
     }
   }, [theme])
 
@@ -221,12 +226,9 @@ function App() {
 
 
   function toggleTodo(id){
-    const newTodos = [...todos] //create copy
-    // find the Todo that == the id
-    const todo = newTodos.find(todo => todo.id === id)
-   
-   todo.complete = !todo.complete //toggle?
-   setTodos(newTodos)
+    setTodos(prevTodos => prevTodos.map(todo => (
+      todo.id === id ? { ...todo, complete: !todo.complete } : todo
+    )))
   }
 
   function updateTodoName(id, name) {
@@ -247,25 +249,19 @@ function App() {
   function handleAddTodo(e) {
     const name = todoNameRef.current.value
     if (name === '') return
-    console.log(name)
     const id = uuidv4()
     setTodos(prevTodos => {
       return [...prevTodos, {id: id, name: name, complete: false}]
     })
     setLastAddedId(id)
-    todoNameRef.current.value = null  //Clear input
+    todoNameRef.current.value = ''
     todoNameRef.current.focus();
   }
 
-  function handleClearTodos(e) {
-    const newTodos = todos.filter(todo => !todo.complete) //all none complete todos
-    setTodos(newTodos)
+  function handleClearTodos() {
+    setTodos(prevTodos => prevTodos.filter(todo => !todo.complete))
   }
 
-  function handleClearAll(e) {
-    const newTodos = todos.filter(todo => !todo.complete && todo.complete) //all none complete todos
-    setTodos(newTodos)
-  }
 
   function handleInputKeyDown(e) {
     if (e.key === 'Enter') {
@@ -273,16 +269,6 @@ function App() {
       handleAddTodo()
     }
   }
-
-  /*
-  document.getElementById('enterTodo').addEventListener("keyup", function(event) {
-    event.preventDefault();
-    keyPressed(event) {
-      if (event.key === "Enter") {
-        
-      }
-    }
-  }) */
 
   function openMenu() {
     setMenuClosing(false)
@@ -310,7 +296,9 @@ function App() {
   }
 
   function handleNewList() {
-    handleClearAll()
+    // Easy to hit by accident on a phone, so confirm before wiping a non-empty list
+    if (todos.length > 0 && !window.confirm('Start a new list? This removes every item.')) return
+    setTodos([])
     closeMenu()
   }
 
@@ -391,10 +379,9 @@ function App() {
  
   return (
     <>
-    <link href="https://fonts.googleapis.com/css?family=Lato:300,400,700,900|Poppins:300,400,500,600,700,900&display=swap" rel="stylesheet"/> 
-    <h1>
+    <header className="app-header">
       <button
-        class="menu-trigger"
+        className="menu-trigger"
         onClick={toggleMenu}
         aria-expanded={menuOpen}
         aria-haspopup="true"
@@ -404,58 +391,61 @@ function App() {
           <path d="M4 6h16v2H4V6zm0 5h16v2H4v-2zm0 5h16v2H4v-2z" />
         </svg>
       </button>
+      <h1>Shopix</h1>
+      <div className="amount"><span>{todos.filter(todo => !todo.complete).length}</span> left</div>
+    </header>
       {menuOpen && (
         <>
-          <div class={`menu-backdrop ${menuClosing ? 'closing' : ''}`} onClick={toggleMenu}></div>
-          <div class={`menu-panel ${menuClosing ? 'closing' : ''}`}>
-            <div class="menu-panel-header">
+          <div className={`menu-backdrop ${menuClosing ? 'closing' : ''}`} onClick={toggleMenu}></div>
+          <div className={`menu-panel ${menuClosing ? 'closing' : ''}`}>
+            <div className="menu-panel-header">
               {menuScreen !== 'root' && (
-                <button class="menu-back" onClick={handleMenuBack} aria-label="Back">
+                <button className="menu-back" onClick={handleMenuBack} aria-label="Back">
                   <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                     <path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z" />
                   </svg>
                 </button>
               )}
               <span>{menuTitle}</span>
-              <button class="menu-close" onClick={toggleMenu} aria-label="Close menu">
+              <button className="menu-close" onClick={toggleMenu} aria-label="Close menu">
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                   <path d="M18.3 5.71L12 12l6.3 6.29-1.41 1.42L10.59 13.4 4.29 19.71 2.88 18.3 9.18 12 2.88 5.71 4.29 4.29l6.3 6.3 6.29-6.3 1.42 1.42z" />
                 </svg>
               </button>
             </div>
-            <div class="menu-panel-body">
-              <div class="menu-panel-track" style={{ transform: `translateX(-${menuIndex * 100}%)` }}>
-                <div class="menu-view menu-view-root">
-                  <button class="menu-item" onClick={handleNewList}>
-                    <span class="menu-item-icon" aria-hidden="true">
+            <div className="menu-panel-body">
+              <div className="menu-panel-track" style={{ transform: `translateX(-${menuIndex * 100}%)` }}>
+                <div className="menu-view menu-view-root">
+                  <button className="menu-item" onClick={handleNewList}>
+                    <span className="menu-item-icon" aria-hidden="true">
                       <svg viewBox="0 0 24 24" focusable="false">
                         <path d="M12 5v14m-7-7h14" />
                       </svg>
                     </span>
-                    <span class="menu-item-label">New List</span>
+                    <span className="menu-item-label">New List</span>
                   </button>
-                  <button class="menu-item menu-item-next" onClick={openSelectItemsMenu}>
-                    <span class="menu-item-icon" aria-hidden="true">
+                  <button className="menu-item menu-item-next" onClick={openSelectItemsMenu}>
+                    <span className="menu-item-icon" aria-hidden="true">
                       <svg viewBox="0 0 24 24" focusable="false">
                         <path d="M4 6h10M4 12h10M4 18h10M18 7l2 2-3.5 3.5-2-2L18 7z" />
                       </svg>
                     </span>
-                    <span class="menu-item-label">Produce List</span>
-                    <span class="menu-item-right">
+                    <span className="menu-item-label">Produce List</span>
+                    <span className="menu-item-right">
                       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                         <path d="M9 6l1.4-1.4L18.8 12l-8.4 7.4L9 18l6-6z" />
                       </svg>
                     </span>
                   </button>
-                  <button class="menu-item menu-item-next" onClick={openThemeMenu}>
-                    <span class="menu-item-icon" aria-hidden="true">
+                  <button className="menu-item menu-item-next" onClick={openThemeMenu}>
+                    <span className="menu-item-icon" aria-hidden="true">
                       <svg viewBox="0 0 24 24" focusable="false">
                         <path d="M12 3a9 9 0 109 9h-9z" />
                       </svg>
                     </span>
-                    <span class="menu-item-label">Change Theme</span>
-                    <span class="menu-item-right">
-                      <span class="menu-item-meta">
+                    <span className="menu-item-label">Change Theme</span>
+                    <span className="menu-item-right">
+                      <span className="menu-item-meta">
                         {THEMES.find(themeOption => themeOption.id === theme)?.label || 'Purple'}
                       </span>
                       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -464,18 +454,18 @@ function App() {
                     </span>
                   </button>
                 </div>
-                <div class="menu-view menu-view-theme">
-                  <div class="menu-theme-list">
+                <div className="menu-view menu-view-theme">
+                  <div className="menu-theme-list">
                     {THEMES.map((item) => (
                       <button
                         key={item.id}
-                        class={`menu-item ${theme === item.id ? 'menu-item-active' : ''}`}
+                        className={`menu-item ${theme === item.id ? 'menu-item-active' : ''}`}
                         onClick={() => handleThemeSelect(item.id)}
                       >
-                        <span class={`theme-dot ${item.id}`}></span>
+                        <span className={`theme-dot ${item.id}`}></span>
                         {item.label}
                         {theme === item.id && (
-                          <span class="menu-item-check" aria-hidden="true">
+                          <span className="menu-item-check" aria-hidden="true">
                             <svg viewBox="0 0 24 24" focusable="false">
                               <path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z" />
                             </svg>
@@ -485,10 +475,10 @@ function App() {
                     ))}
                   </div>
                 </div>
-                <div class="menu-view menu-view-select">
-                  <div class="scroll">
-                  <div class="menu-select-controls">
-                    <div class="menu-search">
+                <div className="menu-view menu-view-select">
+                  <div className="scroll">
+                  <div className="menu-select-controls">
+                    <div className="menu-search">
                       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                         <path d="M11 4a7 7 0 015.6 11.2l3.6 3.6-1.4 1.4-3.6-3.6A7 7 0 1111 4zm0 2a5 5 0 100 10 5 5 0 000-10z" />
                       </svg>
@@ -499,44 +489,44 @@ function App() {
                         onChange={(e) => setSearchTerm(e.target.value)}
                       />
                     </div>
-                    <button class="menu-open-all" onClick={openAllGroups}>Open All</button>
+                    <button className="menu-open-all" onClick={openAllGroups}>Open All</button>
                   </div>
-                  <div class="menu-group-list">
+                  <div className="menu-group-list">
                     {filteredGroups.map(group => {
                       const isExpanded = hasSearch || expandedGroups.includes(group.id)
                       return (
-                        <div key={group.id} class="menu-group">
-                          <button class="menu-group-header" onClick={() => toggleGroup(group.id)}>
+                        <div key={group.id} className="menu-group">
+                          <button className="menu-group-header" onClick={() => toggleGroup(group.id)}>
                             <span>{group.name}</span>
-                            <span class={`menu-group-chevron ${isExpanded ? 'open' : ''}`}>
+                            <span className={`menu-group-chevron ${isExpanded ? 'open' : ''}`}>
                               <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                                 <path d="M6 9l6 6 6-6" />
                               </svg>
                             </span>
                           </button>
                           {isExpanded && (
-                            <div class="menu-item-grid">
+                            <div className="menu-item-grid">
                               {group.items.map(item => {
                                 const groceryId = `grocery:${group.id}:${item.id}`
                                 const isSelected = todos.some(todo => todo.id === groceryId)
                                 return (
                                   <button
                                     key={item.id}
-                                    class={`menu-square ${isSelected ? 'selected' : ''}`}
+                                    className={`menu-square ${isSelected ? 'selected' : ''}`}
                                     onClick={() => toggleGroceryItem(group.id, item)}
                                   >
-                                    <span class="menu-square-icon" aria-hidden="true">
+                                    <span className="menu-square-icon" aria-hidden="true">
                                       {item.icon && GROCERY_ICON_MAP[item.icon] ? (
                                         <HugeiconsIcon icon={GROCERY_ICON_MAP[item.icon]} size={28} color="currentColor" />
                                       ) : (
-                                        <svg class="menu-square-fallback" viewBox="0 0 24 24" focusable="false">
+                                        <svg className="menu-square-fallback" viewBox="0 0 24 24" focusable="false">
                                           <path d="M7 6h10l2 6v7a1 1 0 01-1 1h-1a1 1 0 01-1-1v-1H8v1a1 1 0 01-1 1H6a1 1 0 01-1-1v-7l2-6zm1.2 2L7 12h10l-1.2-4H8.2z" />
                                         </svg>
                                       )}
                                     </span>
-                                    <span class="menu-square-label">{item.name}</span>
+                                    <span className="menu-square-label">{item.name}</span>
                                     {isSelected && (
-                                      <span class="menu-square-check" aria-hidden="true">
+                                      <span className="menu-square-check" aria-hidden="true">
                                         <svg viewBox="0 0 24 24" focusable="false">
                                           <path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z" />
                                         </svg>
@@ -558,10 +548,7 @@ function App() {
           </div>
         </>
       )}
-      Shopix
-      <div class="amount"><span>{todos.filter(todo => !todo.complete).length}</span> left</div>
-    </h1>
-    <div class="todoList">
+    <div className="todoList">
       <TodoList
         todos={todos}
         toggleTodo={toggleTodo}
@@ -569,14 +556,23 @@ function App() {
         onEditSubmit={handleEditSubmit}
       />  
     </div>
-    <div class="toolbar">
+    <div className="toolbar">
     
-      <input id="enterTodo" ref={todoNameRef} onKeyDown={handleInputKeyDown} type="text" />
+      <input
+        id="enterTodo"
+        ref={todoNameRef}
+        onKeyDown={handleInputKeyDown}
+        type="text"
+        placeholder="Add an item…"
+        aria-label="Add an item"
+        enterkeyhint="done"
+        autoComplete="off"
+      />
 
-      <div class="actions">
+      <div className="actions">
         
-        <button class="btn clear" onClick={handleClearTodos}>Clear</button>
-        <button class="btn add" onClick={handleAddTodo}>Add</button>
+        <button className="btn clear" onClick={handleClearTodos} disabled={!todos.some(todo => todo.complete)}>Clear done</button>
+        <button className="btn add" onClick={handleAddTodo}>Add</button>
       </div>
       
     </div>
@@ -586,7 +582,5 @@ function App() {
     </>
     )
 }
-
-// Filter todos that are not complete
 
 export default App;

@@ -13,30 +13,48 @@ body {
   background-size: cover;
 }
 body * {
-  outline: unset !important;
-  transition: all 0.4s ease-in-out;
   font-family: Poppins, sans-serif;
 }
-body h1 {
+/* Visible focus ring for keyboard users only; taps and clicks don't show it */
+:focus {
+  outline: none;
+}
+:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.app-header {
+  position: relative;
+  flex: none;
   text-align: center;
   color: white;
   font-size: 30px;
   font-weight: 500;
   padding: 15px 10px;
+  padding-top: calc(15px + env(safe-area-inset-top));
   margin: 0;
+  transition: background-color 0.4s ease-in-out, color 0.4s ease-in-out;
 }
+.app-header h1 {
+  margin: 0;
+  font: inherit;
+}
+/* Header / scrolling list / toolbar stacked in a column that fills the visible screen */
 #root {
   max-width: 600px;
   margin: 0 auto;
   width: 100%;
   height: 100%;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
 }
 .menu-trigger {
   position: absolute;
-  top: 20px;
+  top: calc(16px + env(safe-area-inset-top));
   left: 20px;
-  width: 38px;
-  height: 38px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   border: 0;
   background: white;
@@ -65,12 +83,14 @@ body h1 {
 .menu-panel {
   position: fixed;
   top: 0;
+  bottom: 0;
   left: 0;
-  height: 100%;
-  width: min(320px, 85vw);
+  width: min(360px, 88vw);
+  box-sizing: border-box;
   background: white;
   color: #252525;
-  padding: 20px;
+  padding: 20px 20px 0;
+  padding-top: calc(20px + env(safe-area-inset-top));
   box-shadow: 10px 0 25px rgba(0, 0, 0, 0.25);
   z-index: 9;
   display: flex;
@@ -95,8 +115,9 @@ body h1 {
   text-align: center;
 }
 .menu-back {
-  width: 34px;
-  height: 34px;
+  width: 40px;
+  height: 40px;
+  flex: none;
   border-radius: 50%;
   border: 0;
   background: rgba(0, 0, 0, 0.08);
@@ -112,8 +133,9 @@ body h1 {
   fill: currentColor;
 }
 .menu-close {
-  width: 34px;
-  height: 34px;
+  width: 40px;
+  height: 40px;
+  flex: none;
   border-radius: 50%;
   border: 0;
   background: rgba(0, 0, 0, 0.08);
@@ -129,6 +151,7 @@ body h1 {
   fill: currentColor;
 }
 .menu-item {
+  transition: background-color 0.2s ease;
   appearance: none;
   -moz-appearance: none;
   -webkit-appearance: none;
@@ -165,8 +188,10 @@ body h1 {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.menu-item:hover {
-  background: rgba(0, 0, 0, 0.08);
+@media (hover: hover) {
+  .menu-item:hover {
+    background: rgba(0, 0, 0, 0.08);
+  }
 }
 .menu-item-next .menu-item-label {
   margin-right: auto;
@@ -187,11 +212,13 @@ body h1 {
 }
 .menu-panel-body {
   flex: 1;
-      overflow: hidden;
+  min-height: 0;
+  overflow: hidden;
 }
 .menu-panel-track {
   display: flex;
   width: 100%;
+  height: 100%;
   transition: transform 0.25s ease;
 }
 .menu-view {
@@ -199,7 +226,9 @@ body h1 {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  width:100%;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
 }
 .menu-theme-list {
   display: flex;
@@ -222,6 +251,10 @@ body h1 {
   border: 1px solid #d9d9d9;
   border-radius: 12px;
   background: white;
+  transition: border-color 0.2s ease;
+}
+.menu-search:focus-within {
+  border-color: #252525;
 }
 .menu-search svg {
   width: 18px;
@@ -231,7 +264,10 @@ body h1 {
 }
 .menu-search input {
   border: 0;
-  font-size: 14px;
+  min-width: 0;
+  width: 100%;
+  /* 16px or more stops iOS Safari zooming in when the field is focused */
+  font-size: 16px;
   outline: none;
   background: transparent;
 }
@@ -249,7 +285,7 @@ body h1 {
   display: flex;
   flex-direction: column;
   gap: 0;
-  margin-bottom: 60px;
+  padding-bottom: calc(20px + env(safe-area-inset-bottom));
 }
 
 .menu-group-list > .menu-group:not(:last-of-type) {
@@ -300,10 +336,16 @@ body h1 {
   margin-bottom: 25px;
 }
 .menu-view .scroll {
-    height: calc(100vh - 90px);
-    overflow-y: auto;
+  height: 100%;
+  /* Keeps the right-hand tile borders inside the panel's clipping edge */
+  padding: 0 2px;
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 .menu-square {
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
   position: relative;
   border: 1px solid #cfcfcf;
   border-radius: 18px;
@@ -390,7 +432,7 @@ body h1 {
   background: #626fc1;
 }
 .theme-dot.coral {
-  background: #ff7f50;
+  background: linear-gradient(135deg, #e0522f, #c23b4e);
 }
 .theme-dot.black {
   background: #111111;
@@ -433,89 +475,113 @@ body h1 {
   }
 }
 .todoList {
-  padding: 40px 30px 30px 30px;
-  padding-bottom: 50px;
-  overflow: auto;
-  display: block;
-  height: calc(100% - 330px);
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 30px 30px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 .todoList .todo {
-  padding: 10px 0;
+  padding: 6px 0;
 }
 .todoList .todo .todo-row {
   display: grid;
-  grid-template-columns: 1fr 36px;
-  align-items: center;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  column-gap: 6px;
+  align-items: start;
 }
-.todoList .todo label {
-  display: grid;
-  grid-template-columns: 40px auto;
+/* 44px tap target around the 25px circle */
+.todoList .todo .todo-check {
+  width: 44px;
+  height: 44px;
+  display: flex;
   align-items: center;
+  cursor: pointer;
 }
 .todoList .todo label input[type="checkbox"] {
   appearance: none;
   -moz-appearance: none;
   -webkit-appearance: none;
+  flex: none;
   width: 25px;
   height: 25px;
+  margin: 0;
   background: white;
   border-radius: 50%;
-  /* position: relative;
-  top: 5px; */
   border: 0;
-  transition: all 0.4s ease-in-out;
+  cursor: pointer;
+  transition: background-color 0.3s ease, border-width 0.2s ease;
 }
 .todoList .todo label input[type="checkbox"]:checked {
   border: 4px solid white;
 }
-.todoList .todo label .name {
-  font-size: 26px;
-  margin-left: 10px;
+.todoList .todo .name {
+  font-size: clamp(20px, 6vw, 26px);
+  line-height: 1.35;
+  /* Centres the first line on the 44px checkbox, so long names wrap below it */
+  padding-block: calc((44px - 1.35em) / 2);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: opacity 0.3s ease, background-color 0.2s ease;
+}
+.todoList .todo .name:focus-visible {
+  outline: none;
+}
+.todoList .todo .name[contenteditable="true"] {
+  cursor: text;
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 8px;
+  padding-inline: 8px;
+  margin-inline: -8px;
+}
+.todoList .todo.complete .name {
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+  opacity: 0.55;
 }
 .todoList .todo .edit-btn {
   appearance: none;
   -moz-appearance: none;
   -webkit-appearance: none;
+  justify-self: end;
   border: 0;
   background: transparent;
   color: white;
-  width: 32px;
-  height: 32px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-end;
   opacity: 0.7;
   cursor: pointer;
+  transition: opacity 0.2s ease, transform 0.2s ease;
 }
 .todoList .todo .edit-btn svg {
   width: 20px;
   height: 20px;
   fill: currentColor;
 }
-.todoList .todo .edit-btn:hover {
-  opacity: 1;
-  transform: scale(1.05);
+@media (hover: hover) {
+  .todoList .todo .edit-btn:hover {
+    opacity: 1;
+    transform: scale(1.05);
+  }
 }
 .todoList .todo .edit-btn:active {
   transform: scale(0.95);
-}
-.todoList .todo label textarea {
-  background: unset;
-  border: unset;
-  width: 100%;
-  font-size: 26px;
-  color: white;
 }
 .todoList .todo:last-of-type {
   border: 0;
 }
 .toolbar {
-  position: absolute;
-  bottom: 20px;
-  transform: translate(-50%, 0);
+  flex: none;
   width: 80%;
-  left: 50%;
+  margin: 0 auto;
+  padding-top: 12px;
+  /* Keep the buttons clear of the iPhone home indicator */
+  padding-bottom: max(20px, env(safe-area-inset-bottom));
 }
 .toolbar input {
   appearance: none;
@@ -529,6 +595,18 @@ body h1 {
   box-shadow: none;
   border-radius: 50px;
   box-sizing: border-box;
+  color: #252525;
+  background: white;
+}
+.toolbar input:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 3px;
+}
+body.white .toolbar input:focus-visible {
+  outline-color: #252525;
+}
+.toolbar input::placeholder {
+  color: #8a8a8a;
 }
 .toolbar .actions {
   display: grid;
@@ -545,19 +623,24 @@ body h1 {
   box-shadow: none;
   display: block;
   padding: 15px 5px;
-  font-size: 20px;
+  font-size: clamp(16px, 5vw, 20px);
+  white-space: nowrap;
   font-weight: 500;
   border-radius: 50px;
-  transition: all 0.1s ease-in-out;
+  transition: transform 0.1s ease-in-out, opacity 0.2s ease;
   transform: scale(1);
 }
-.toolbar .actions .btn:active {
+.toolbar .actions .btn:active:not(:disabled) {
   transform: scale(0.9);
+}
+.toolbar .actions .btn:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 .amount {
   font-size: 15px;
   position: absolute;
-  top: 28px;
+  top: calc(26px + env(safe-area-inset-top));
   right: 30px;
   color: #252525;
   background: white;
@@ -567,7 +650,7 @@ body h1 {
 body.purple {
   background: linear-gradient(215deg, #8b08f7, #460286);
 }
-body.purple h1 {
+body.purple .app-header {
   background: #8b08f7;
   box-shadow: 0 -5px 20px 0px #460286;
 }
@@ -585,7 +668,7 @@ body.purple .btn {
 body.green {
   background: linear-gradient(215deg, #4CAF50, #2E7D32);
 }
-body.green h1 {
+body.green .app-header {
   background: #4CAF50;
   box-shadow: 0 -5px 20px 0px #2E7D32;
 }
@@ -603,7 +686,7 @@ body.green .btn {
 body.orange {
   background: linear-gradient(215deg, #FB8C00, #E65100);
 }
-body.orange h1 {
+body.orange .app-header {
   background: #FB8C00;
   box-shadow: 0 -5px 20px 0px #E65100;
 }
@@ -621,7 +704,7 @@ body.orange .btn {
 body.blue {
   background: linear-gradient(215deg, #626fc1, #303F9F);
 }
-body.blue h1 {
+body.blue .app-header {
   background: #626fc1;
   box-shadow: 0 -5px 20px 0px #303F9F;
 }
@@ -637,27 +720,27 @@ body.blue .btn {
   box-shadow: 0 0 10px 2px #f91a1a;
 }
 body.coral {
-  background: linear-gradient(215deg, #ff7f50, #ff7f50);
+  background: linear-gradient(215deg, #e0522f, #c23b4e);
 }
-body.coral h1 {
-  background: #ff7f50;
-  box-shadow: 0 -5px 20px 0px #af0048;
+body.coral .app-header {
+  background: #e0522f;
+  box-shadow: 0 -5px 20px 0px #9c1c3f;
 }
 body.coral .todo {
-  border-bottom: 1px solid #ff6a3c;
+  border-bottom: 1px solid rgba(110, 10, 40, 0.35);
 }
 body.coral input[type="checkbox"]:checked {
-  background: #af0048;
+  background: #8a0039;
   border: 4px solid white;
 }
 body.coral .btn {
-  background: #af0048;
-  box-shadow: 0 0 10px 2px #af0048;
+  background: #8a0039;
+  box-shadow: 0 0 10px 2px rgba(138, 0, 57, 0.7);
 }
 body.black {
   background: linear-gradient(215deg, #111111, #000000);
 }
-body.black h1 {
+body.black .app-header {
   background: #111111;
   box-shadow: 0 -5px 20px 0px #000000;
 }
@@ -665,7 +748,7 @@ body.black .todo {
   border-bottom: 1px solid #222222;
 }
 body.black input[type="checkbox"]:checked {
-  background: #ffffff;
+  background: #111111;
   border: 4px solid white;
 }
 body.black .toolbar .actions  .btn {
@@ -677,7 +760,7 @@ body.white {
   background: linear-gradient(215deg, #ffffff, #f5f5f5);
   color: #252525;
 }
-body.white h1 {
+body.white .app-header {
   background: #ffffff;
   color: #252525;
   box-shadow: 0 -5px 20px 0px #e0e0e0;
@@ -700,7 +783,24 @@ body.white .toolbar .actions  .btn {
 body.white .todoList .todo .edit-btn {
   color: #252525;
 }
+body.white .toolbar input {
+  box-shadow: 0 0 0 1px #cfcfcf, 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+body.white .todoList .todo .name[contenteditable="true"] {
+  background: rgba(0, 0, 0, 0.06);
+}
 body.white .amount {
   background: #252525;
   color: #ffffff;
+}
+/* "Clear done" is secondary to "Add", so it gets an outline style in every theme */
+body .toolbar .actions .btn.clear {
+  background: transparent;
+  color: white;
+  box-shadow: none;
+  border: 2px solid rgba(255, 255, 255, 0.8);
+}
+body.white .toolbar .actions .btn.clear {
+  color: #252525;
+  border-color: #252525;
 }
