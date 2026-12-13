@@ -5,3 +5,7 @@
 [build.environment]
   # Vite needs Node 20.19+; without this Netlify can fall back to an old pinned version
   NODE_VERSION = "22"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
