@@ -89,3 +89,44 @@ test('"New List" asks before removing everything', () => {
   expect(confirmSpy).toHaveBeenCalledTimes(2)
   confirmSpy.mockRestore()
 })
+
+function openProduce(search) {
+  fireEvent.click(screen.getByLabelText('Open menu'))
+  fireEvent.click(screen.getByText('Produce List'))
+  fireEvent.change(screen.getByPlaceholderText('Search'), { target: { value: search } })
+}
+
+function savedTodos() {
+  return JSON.parse(localStorage.getItem(STATE_KEY)).todos
+}
+
+test('a typed item counts as selected in the Produce List instead of being added twice', () => {
+  saveState([{ id: 'a', name: 'eggs', complete: false }])
+  render(<App />)
+  openProduce('eggs')
+  const tile = screen.getByRole('button', { name: 'Eggs' })
+  expect(tile).toHaveClass('selected')
+  fireEvent.click(tile)
+  expect(savedTodos()).toEqual([])
+})
+
+test('a renamed Produce List item frees its tile and is left alone by it', () => {
+  saveState([{ id: 'grocery:dairy:butter', name: 'Bleach', complete: false }])
+  render(<App />)
+  openProduce('butter')
+  const tile = screen.getByRole('button', { name: 'Butter' })
+  expect(tile).not.toHaveClass('selected')
+  fireEvent.click(tile)
+  expect(savedTodos().map(todo => todo.name)).toEqual(['Bleach', 'Butter'])
+  expect(new Set(savedTodos().map(todo => todo.id)).size).toBe(2)
+  fireEvent.click(tile)
+  expect(savedTodos().map(todo => todo.name)).toEqual(['Bleach'])
+})
+
+test('typing an item that is already listed unticks it instead of adding a second', () => {
+  saveState([{ id: 'a', name: 'Milk', complete: true }])
+  render(<App />)
+  addItem('milk')
+  expect(savedTodos()).toEqual([{ id: 'a', name: 'Milk', complete: false }])
+  expect(screen.getByLabelText('Add an item')).toHaveValue('')
+})

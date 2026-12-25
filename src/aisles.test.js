@@ -1,3 +1,4 @@
+import groceryData from './groceryItems.json'
 import { matchAisle, normalizeName, aisleForTodo, groupByAisle, findProduceTodo } from './aisles'
 
 test.each([
@@ -26,7 +27,17 @@ test.each([
   ['Tomato sauce', 'jars-and-pots'],
   ['Crème fraîche', 'dairy'],
   ['Yoghurt', 'dairy'],
-  ['Toothpaste', 'other']
+  ['Toothpaste', 'other'],
+  ['Hot dog sausages', 'protein'],
+  ['Hot dog rolls', 'bakery'],
+  ['Dog biscuits', 'pets'],
+  ['Tin foil', 'cleaning'],
+  ['Tin of tuna', 'canned-food'],
+  ['Orange squash', 'drinks'],
+  ['Butternut squash', 'vegetables'],
+  ['Tea towels', 'cleaning'],
+  ['Black pepper', 'jars-and-pots'],
+  ['Red pepper', 'vegetables']
 ])('"%s" goes in %s', (name, aisle) => {
   expect(matchAisle(name)).toBe(aisle)
 })
@@ -62,6 +73,17 @@ test('groups unticked items by aisle in Produce List order, with ticked items se
 
 test('finds Produce List items added under an older group id', () => {
   const todos = [{ id: 'grocery:vegetables:apples', name: 'Apples', complete: false }]
-  expect(findProduceTodo(todos, 'apples')).toBe(todos[0])
-  expect(findProduceTodo(todos, 'bananas')).toBeUndefined()
+  expect(findProduceTodo(todos, { id: 'apples', name: 'Apples' })).toBe(todos[0])
+  expect(findProduceTodo(todos, { id: 'bananas', name: 'Bananas' })).toBeUndefined()
+})
+
+test('a renamed Produce List item is treated as its new name', () => {
+  const todo = { id: 'grocery:dairy:milk', name: 'Bleach', complete: false }
+  expect(aisleForTodo(todo)).toBe('cleaning')
+  expect(findProduceTodo([todo], { id: 'milk', name: 'Milk' })).toBeUndefined()
+})
+
+test('every Produce List name is unique, as tiles are matched by name', () => {
+  const names = groceryData.groups.flatMap(group => group.items.map(item => normalizeName(item.name)))
+  expect(names.filter((name, index) => names.indexOf(name) !== index)).toEqual([])
 })

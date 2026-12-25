@@ -32,7 +32,9 @@ export function isValidOp(op) {
       return isNonEmptyString(op.id, LIMITS.maxIdLength)
     case 'clearDone':
     case 'clearAll':
-      return true
+      // Changes queued by older versions of the app have no ids
+      return op.ids === undefined ||
+        (Array.isArray(op.ids) && op.ids.every(id => isNonEmptyString(id, LIMITS.maxIdLength)))
     case 'setAisle':
       return isNonEmptyString(op.key, LIMITS.maxNameLength) && (op.aisle === null || AISLE_ID.test(op.aisle))
     default:
@@ -87,10 +89,12 @@ function applyTodoOp(todos, op) {
       return todos.map(todo => (todo.id === op.id ? { ...todo, name: op.name.trim() } : todo))
     case 'remove':
       return todos.filter(todo => todo.id !== op.id)
+    // Clears carry the ids that were on screen, so one that arrives late (e.g. made offline)
+    // doesn't remove items the other phone has added or ticked since
     case 'clearDone':
-      return todos.filter(todo => !todo.complete)
+      return todos.filter(todo => !(todo.complete && (!op.ids || op.ids.includes(todo.id))))
     case 'clearAll':
-      return []
+      return op.ids ? todos.filter(todo => !op.ids.includes(todo.id)) : []
     default:
       return todos
   }

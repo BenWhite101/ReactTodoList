@@ -104,3 +104,16 @@ test('aisle corrections on the shared list are sent to the server for both phone
   await waitFor(() => expect(server.aisles).toEqual({ 'lightbulb': 'cleaning' }))
   expect(sectionOf('Lightbulbs')).toHaveAttribute('aria-label', 'Cleaning')
 })
+
+test('the edit button works first time after closing the aisle picker', () => {
+  saveLocal({ listView: 'aisles', todos: [{ id: '1', name: 'Milk', complete: false }] })
+  render(<App />)
+  fireEvent.contextMenu(screen.getByText('Milk'))
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+  const edit = screen.getByLabelText('Edit Milk')
+  fireEvent.pointerDown(edit)
+  fireEvent.pointerUp(edit)
+  fireEvent.click(edit)
+  expect(screen.getByText('Milk')).toHaveAttribute('contenteditable', 'true')
+})

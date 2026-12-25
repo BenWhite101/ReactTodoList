@@ -1,5 +1,5 @@
 import React from 'react'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import App from './App'
 import { applyOps } from './listOps'
 
@@ -30,6 +30,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   delete global.fetch
 })
 
@@ -100,4 +101,73 @@ test('keeps changes made offline and sends them when back online', async () => {
   window.dispatchEvent(new Event('online'))
   await waitFor(() => expect(server.todos.map(todo => todo.name)).toContain('Offline apples'))
   await waitFor(() => expect(screen.queryByRole('status')).toBeNull())
+})
+
+function openSharedList() {
+  saveLocal({ todos: [], activeList: 'shared' })
+  localStorage.setItem('todoApp.sharedPasscode', PASSCODE)
+  return render(<App />)
+}
+
+test('"New List" made offline keeps items the other phone added meanwhile', async () => {
+  openSharedList()
+  expect(await screen.findByText('Shared bread')).toBeInTheDocument()
+
+  const onlineFetch = global.fetch
+  global.fetch = vi.fn(async () => { throw new TypeError('Failed to fetch') })
+  const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  fireEvent.click(screen.getByLabelText('Open menu'))
+  fireEvent.click(screen.getByText('New List'))
+  confirmSpy.mockRestore()
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/offline/))
+
+  server.todos = [...server.todos, { id: 's2', name: 'Their eggs', complete: false }]
+  global.fetch = onlineFetch
+  window.dispatchEvent(new Event('online'))
+  expect(await screen.findByText('Their eggs')).toBeInTheDocument()
+  expect(server.todos.map(todo => todo.name)).toEqual(['Their eggs'])
+})
+
+test('offline changes still sync after switching to my own list', async () => {
+  openSharedList()
+  expect(await screen.findByText('Shared bread')).toBeInTheDocument()
+
+  const onlineFetch = global.fetch
+  global.fetch = vi.fn(async () => { throw new TypeError('Failed to fetch') })
+  const input = screen.getByLabelText('Add an item')
+  fireEvent.change(input, { target: { value: 'Offline apples' } })
+  fireEvent.keyDown(input, { key: 'Enter' })
+  expect(await screen.findByRole('status')).toBeInTheDocument()
+  fireEvent.click(screen.getByLabelText(/Switch to my list/))
+
+  global.fetch = onlineFetch
+  window.dispatchEvent(new Event('online'))
+  await waitFor(() => expect(server.todos.map(todo => todo.name)).toContain('Offline apples'))
+})
+
+test('gives up on a request that hangs and tries again', async () => {
+  vi.useFakeTimers()
+  const workingFetch = global.fetch
+  global.fetch = vi.fn((url, { signal } = {}) => new Promise((resolve, reject) => {
+    if (signal) signal.addEventListener('abort', () => reject(new Error('aborted')))
+  }))
+  openSharedList()
+  expect(global.fetch).toHaveBeenCalledTimes(1)
+  global.fetch = workingFetch
+  await act(async () => { await vi.advanceTimersByTimeAsync(16000) })
+  expect(screen.getByText('Shared bread')).toBeInTheDocument()
+})
+
+test('does not claim the shared list is empty before it has ever loaded', async () => {
+  const onlineFetch = global.fetch
+  global.fetch = vi.fn(async () => { throw new TypeError('Failed to fetch') })
+  openSharedList()
+  expect(await screen.findByRole('status')).toHaveTextContent(/will load when you're back online/)
+  expect(screen.getByText(/hasn't loaded/)).toBeInTheDocument()
+  expect(screen.queryByText(/shared list is empty/)).toBeNull()
+
+  server.todos = []
+  global.fetch = onlineFetch
+  window.dispatchEvent(new Event('online'))
+  expect(await screen.findByText(/shared list is empty/)).toBeInTheDocument()
 })

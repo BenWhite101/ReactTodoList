@@ -23,8 +23,9 @@ export default function Todo({todo, toggleTodo, updateTodoName, onEditSubmit, on
     }
 
     function handlePointerDown(e) {
-        if (!onLongPress || isEditing || e.button > 0 || e.target.closest('.edit-btn')) return
+        // A new press: any earlier long press is over, even if no click followed it
         pressRef.current.fired = false
+        if (!onLongPress || isEditing || e.button > 0 || e.target.closest('.edit-btn')) return
         pressRef.current.x = e.clientX
         pressRef.current.y = e.clientY
         cancelPress()
