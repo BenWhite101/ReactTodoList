@@ -181,7 +181,7 @@ function App() {
   // This phone's own list: items plus its aisle corrections
   const [localList, setLocalList] = useState(() => ({ todos: initialState.todos, aisles: initialState.aisles }))
   const todoNameRef = useRef() // Give access to input element
-  const [lastAddedId, setLastAddedId] = useState(null)
+  const [lastAdded, setLastAdded] = useState(null) // { id } of the item to scroll to
   const [menuOpen, setMenuOpen] = useState(false)
   const [menuClosing, setMenuClosing] = useState(false)
   const [menuScreen, setMenuScreen] = useState('root')
@@ -244,15 +244,15 @@ function App() {
   }, [theme])
 
   useEffect(() => {
-    if (!lastAddedId) return
-    const el = document.getElementById(`todo-${lastAddedId}`)
+    if (!lastAdded) return
+    const el = document.getElementById(`todo-${lastAdded.id}`)
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
     }
     if (todoNameRef.current) {
       todoNameRef.current.focus()
     }
-  }, [lastAddedId])
+  }, [lastAdded])
 
 
   function toggleTodo(id){
@@ -274,15 +274,21 @@ function App() {
   function handleAddTodo(e) {
     const name = todoNameRef.current.value.trim()
     if (name === '') return
-    const id = uuidv4()
-    dispatch([{ type: 'add', id, name: name.slice(0, LIMITS.maxNameLength) }])
-    setLastAddedId(id)
+    // Already on the list: show that one instead of adding a second, unticking it if needed
+    const existing = currentTodos.find(todo => todo.name.toLowerCase() === name.toLowerCase())
+    const id = existing ? existing.id : uuidv4()
+    if (!existing) {
+      dispatch([{ type: 'add', id, name: name.slice(0, LIMITS.maxNameLength) }])
+    } else if (existing.complete) {
+      dispatch([{ type: 'setComplete', id, complete: false }])
+    }
+    setLastAdded({ id })
     todoNameRef.current.value = ''
     todoNameRef.current.focus();
   }
 
   function handleClearTodos() {
-    dispatch([{ type: 'clearDone' }])
+    dispatch([{ type: 'clearDone', ids: currentTodos.filter(todo => todo.complete).map(todo => todo.id) }])
   }
 
 
@@ -324,7 +330,7 @@ function App() {
       ? 'Start a new shared list? This removes every item for both of you.'
       : 'Start a new list? This removes every item.'
     if (currentTodos.length > 0 && !window.confirm(message)) return
-    dispatch([{ type: 'clearAll' }])
+    dispatch([{ type: 'clearAll', ids: currentTodos.map(todo => todo.id) }])
     closeMenu()
   }
 
@@ -413,10 +419,15 @@ function App() {
   }
 
   function toggleGroceryItem(groupId, item) {
-    const existing = findProduceTodo(currentTodos, item.id)
-    dispatch([existing
-      ? { type: 'remove', id: existing.id }
-      : { type: 'add', id: `grocery:${groupId}:${item.id}`, name: item.name, source: 'grocery' }])
+    const existing = findProduceTodo(currentTodos, item)
+    if (existing) {
+      dispatch([{ type: 'remove', id: existing.id }])
+      return
+    }
+    // The same id on both phones stops them both adding it, unless a renamed item still has it
+    let id = `grocery:${groupId}:${item.id}`
+    if (currentTodos.some(todo => todo.id === id)) id = `${id}:${uuidv4()}`
+    dispatch([{ type: 'add', id, name: item.name, source: 'grocery' }])
   }
 
   function toggleGroup(groupId) {
@@ -463,12 +474,19 @@ function App() {
     if (shared.status === 'offline') {
       return shared.pendingCount > 0
         ? "You're offline. Your changes will sync when you're back online."
-        : "You're offline. Showing the last saved shared list."
+        : shared.loaded
+          ? "You're offline. Showing the last saved shared list."
+          : "You're offline. The shared list will load when you're back online."
     }
     if (shared.status === 'unauthorized') return 'The shared passcode has changed.'
     if (shared.status === 'not_configured') return "The shared list isn't set up yet."
     if (shared.status === 'error') return "Can't connect to the shared list right now."
     return ''
+  })()
+  const sharedEmptyMessage = (() => {
+    if (shared.status === 'loading' || shared.status === 'idle') return 'Loading the shared list…'
+    if (!shared.loaded) return "The shared list hasn't loaded on this phone yet."
+    return 'The shared list is empty. Anything you add here shows up on both phones.'
   })()
   const itemsLeft = currentTodos.filter(todo => !todo.complete).length
 
@@ -665,7 +683,7 @@ function App() {
                           {isExpanded && (
                             <div className="menu-item-grid">
                               {group.items.map(item => {
-                                const isSelected = Boolean(findProduceTodo(currentTodos, item.id))
+                                const isSelected = Boolean(findProduceTodo(currentTodos, item))
                                 return (
                                   <button
                                     key={item.id}
@@ -739,11 +757,7 @@ function App() {
     )}
     <div className="todoList">
       {isShared && currentTodos.length === 0 && (
-        <p className="list-empty">
-          {shared.status === 'loading'
-            ? 'Loading the shared list…'
-            : 'The shared list is empty. Anything you add here shows up on both phones.'}
-        </p>
+        <p className="list-empty">{sharedEmptyMessage}</p>
       )}
       {listView === 'aisles' ? (
         <GroupedTodoList

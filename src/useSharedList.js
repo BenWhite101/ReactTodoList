@@ -5,6 +5,7 @@ export const SHARED_API = '/api/shared-list'
 const PASSCODE_KEY = 'todoApp.sharedPasscode'
 const CACHE_KEY = 'todoApp.shared'
 const POLL_MS = 5000
+const REQUEST_TIMEOUT_MS = 10000
 
 function readStorage(key) {
   try {
@@ -26,22 +27,34 @@ function loadCache() {
   try {
     const parsed = JSON.parse(readStorage(CACHE_KEY) || 'null')
     if (parsed && isValidTodos(parsed.todos) && Array.isArray(parsed.pending)) {
-      return { list: toList(parsed), pending: parsed.pending }
+      return { list: toList(parsed), pending: parsed.pending, loaded: parsed.loaded === true }
     }
   } catch (e) {
     // fall through
   }
-  return { list: toList(null), pending: [] }
+  return { list: toList(null), pending: [], loaded: false }
 }
 
 async function callApi(passcode, method, body) {
+  // On a weak signal a request can hang for minutes, which would hold up every later sync
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+  try {
+    return await sendRequest(passcode, method, body, controller.signal)
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+async function sendRequest(passcode, method, body, signal) {
   let res
   try {
     res = await fetch(SHARED_API, {
       method,
       cache: 'no-store',
       headers: { 'content-type': 'application/json', 'x-shared-passcode': passcode },
-      body: body ? JSON.stringify(body) : undefined
+      body: body ? JSON.stringify(body) : undefined,
+      signal
     })
   } catch (e) {
     return { ok: false, problem: 'offline' }
@@ -50,6 +63,7 @@ async function callApi(passcode, method, body) {
   try {
     data = await res.json()
   } catch (e) {
+    if (signal.aborted) return { ok: false, problem: 'offline' }
     // Not JSON: the API isn't there (e.g. running without Netlify Functions)
     return { ok: false, problem: 'error' }
   }
@@ -65,8 +79,11 @@ async function callApi(passcode, method, body) {
  *
  * Changes show on this phone straight away and are sent to the server in the background.
  * Unsent changes are kept (and cached on the phone) until the server confirms them, so a
- * dropped connection in the shop doesn't lose anything. While `active`, the list is
- * refreshed every few seconds and whenever the app comes back to the foreground.
+ * dropped connection in the shop doesn't lose anything. While `active`, or while there are
+ * unsent changes, the list is refreshed every few seconds and whenever the app comes back to
+ * the foreground.
+ *
+ * loaded: whether this phone has ever received the list from the server
  *
  * status: 'idle' | 'loading' | 'ok' | 'offline' | 'unauthorized' | 'not_configured' | 'error'
  */
@@ -76,6 +93,7 @@ export default function useSharedList(active) {
   const [serverList, setServerList] = useState(initialCache.list)
   const [pending, setPendingState] = useState(initialCache.pending)
   const [status, setStatus] = useState('idle')
+  const [loaded, setLoaded] = useState(initialCache.loaded)
 
   const passcodeRef = useRef(passcode)
   const pendingRef = useRef(pending)
@@ -91,8 +109,8 @@ export default function useSharedList(active) {
   const list = useMemo(() => applyOps(serverList, pending), [serverList, pending])
 
   useEffect(() => {
-    writeStorage(CACHE_KEY, JSON.stringify({ ...serverList, pending }))
-  }, [serverList, pending])
+    writeStorage(CACHE_KEY, JSON.stringify({ ...serverList, pending, loaded }))
+  }, [serverList, pending, loaded])
 
   const sync = useCallback(async () => {
     const code = passcodeRef.current
@@ -114,6 +132,7 @@ export default function useSharedList(active) {
         // Changes made while the request was in flight stay pending and are sent next
         if (batch.length) setPending(pendingRef.current.slice(batch.length))
         setServerList(result.list)
+        setLoaded(true)
         setStatus('ok')
         succeeded = true
       } else if (result.problem === 'rejected') {
@@ -147,13 +166,16 @@ export default function useSharedList(active) {
     passcodeRef.current = trimmed
     setPasscode(trimmed)
     setServerList(result.list)
+    setLoaded(true)
     setStatus('ok')
     if (pendingRef.current.length) sync()
     return result
   }, [sync])
 
+  // Unsent changes keep syncing even after switching back to this phone's own list
+  const shouldSync = active || pending.length > 0
   useEffect(() => {
-    if (!active || !passcode) return undefined
+    if (!shouldSync || !passcode) return undefined
     if (status === 'idle') setStatus('loading')
     sync()
 
@@ -171,12 +193,13 @@ export default function useSharedList(active) {
       window.removeEventListener('focus', sync)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, passcode, sync])
+  }, [shouldSync, passcode, sync])
 
   return {
     todos: list.todos,
     aisles: list.aisles,
     status,
+    loaded,
     hasPasscode: Boolean(passcode),
     pendingCount: pending.length,
     apply,

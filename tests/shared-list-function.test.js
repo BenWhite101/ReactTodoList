@@ -134,3 +134,18 @@ test('reads lists saved before aisle corrections existed', async () => {
   blobs.entries.set('list', { body: JSON.stringify({ todos: [{ id: 'a', name: 'Milk', complete: false }] }), etag: '"old"' })
   expect((await call('GET')).body).toEqual({ todos: [{ id: 'a', name: 'Milk', complete: false }], aisles: {} })
 })
+
+test('clears only remove the items that were on screen', async () => {
+  await call('POST', { body: { ops: [
+    { type: 'add', id: 'a', name: 'Milk' },
+    { type: 'add', id: 'b', name: 'Bread' },
+    { type: 'setComplete', id: 'a', complete: true },
+    { type: 'setComplete', id: 'b', complete: true }
+  ] } })
+  const names = res => res.body.todos.map(todo => todo.name)
+  expect(names(await call('POST', { body: { ops: [{ type: 'clearDone', ids: ['a'] }] } }))).toEqual(['Bread'])
+  expect(names(await call('POST', { body: { ops: [{ type: 'clearAll', ids: ['a'] }] } }))).toEqual(['Bread'])
+  expect((await call('POST', { body: { ops: [{ type: 'clearAll', ids: 'b' }] } })).status).toBe(400)
+  // Sent by a phone still running an older version
+  expect(names(await call('POST', { body: { ops: [{ type: 'clearAll' }] } }))).toEqual([])
+})

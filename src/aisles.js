@@ -1,10 +1,11 @@
 // Works out which aisle (Produce List group) a list item belongs to.
 //
 // 1. A correction you've made ("Kitchen roll" → Cleaning) always wins.
-// 2. Items picked from the Produce List already know their group.
+// 2. Items named like a Produce List item use its group.
 // 3. Typed items are matched against Produce List names and each group's keywords:
 //    - the longest known name at the end of what you typed ("semi skimmed MILK" → Dairy),
-//    - unless a "strong" word comes before it ("TINNED tomatoes" → Canned Food),
+//    - unless a "strong" word comes before it ("TINNED tomatoes" → Canned Food; words in a
+//      known name from another aisle don't count, like the "dog" in "hot dog rolls"),
 //    - otherwise any known word, last word first ("chicken drumsticks" → Protein).
 // 4. Anything else goes in "Other".
 import groceryData from './groceryItems.json'
@@ -54,11 +55,11 @@ export function normalizeName(name) {
 const phraseIndex = new Map() // "chopped tomato" → "canned-food"
 const wordIndex = new Map() // "tomato" → { aisle, score }
 const strongIndex = new Map() // "tinned" → "canned-food"
-const itemAisle = new Map() // Produce List item id → group id
+const itemAisle = new Map() // Produce List name, e.g. "mince beef" → group id
 
 GROUPS.forEach(group => {
   const names = [...group.items.map(item => item.name), ...(group.keywords || [])]
-  group.items.forEach(item => itemAisle.set(item.id, group.id))
+  group.items.forEach(item => itemAisle.set(normalizeName(item.name), group.id))
   names.forEach(name => {
     const phrase = normalizeName(name)
     if (!phraseIndex.has(phrase)) phraseIndex.set(phrase, group.id)
@@ -77,8 +78,14 @@ GROUPS.forEach(group => {
 })
 
 function strongAisle(words) {
-  for (const word of words) {
-    if (strongIndex.has(word)) return strongIndex.get(word)
+  for (let index = 0; index < words.length; index++) {
+    const aisle = strongIndex.get(words[index])
+    if (!aisle) continue
+    const isPartOfOtherName = [index - 1, index].some(start => {
+      const known = start >= 0 && phraseIndex.get(words.slice(start, start + 2).join(' '))
+      return known && known !== aisle
+    })
+    if (!isPartOfOtherName) return aisle
   }
   return null
 }
@@ -105,13 +112,10 @@ export function matchAisle(name) {
 
 // corrections: { [normalizeName(name)]: aisleId }
 export function aisleForTodo(todo, corrections = {}) {
-  const corrected = corrections[normalizeName(todo.name)]
+  const name = normalizeName(todo.name)
+  const corrected = corrections[name]
   if (isAisleId(corrected)) return corrected
-  if (todo.id.startsWith('grocery:')) {
-    const fromItem = itemAisle.get(todo.id.split(':')[2])
-    if (fromItem) return fromItem
-  }
-  return matchAisle(todo.name)
+  return itemAisle.get(name) || matchAisle(todo.name)
 }
 
 // Splits a list into aisle sections (in Produce List order, "Other" last) plus ticked items
@@ -131,7 +135,8 @@ export function groupByAisle(todos, corrections = {}) {
   return { sections, done }
 }
 
-// Finds a Produce List item on a list by its item id, whichever group it was added under
-export function findProduceTodo(todos, itemId) {
-  return todos.find(todo => todo.id.startsWith('grocery:') && todo.id.split(':')[2] === itemId)
+// Finds a Produce List item on a list by name, so typed items count and renamed ones don't
+export function findProduceTodo(todos, item) {
+  const name = normalizeName(item.name)
+  return todos.find(todo => normalizeName(todo.name) === name)
 }

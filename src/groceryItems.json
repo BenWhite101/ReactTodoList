@@ -109,7 +109,7 @@
     {
       "id": "cleaning",
       "name": "Cleaning",
-      "keywords": ["bin bags", "bin liners", "kitchen roll", "toilet roll", "toilet paper", "loo roll", "tissues", "sponges", "cloths", "washing up liquid", "dishwasher tablets", "washing powder", "laundry", "detergent", "spray", "foil", "cling film", "baking paper", "wipes", "freezer bags", "sandwich bags"],
+      "keywords": ["bin bags", "bin liners", "kitchen roll", "toilet roll", "toilet paper", "loo roll", "tissues", "sponges", "cloths", "washing up liquid", "dishwasher tablets", "washing powder", "laundry", "detergent", "spray", "foil", "tin foil", "cling film", "tea towels", "baking paper", "wipes", "freezer bags", "sandwich bags"],
       "items": [
         { "id": "dish-washing-liquid", "name": "Dish Washing Liquid", "icon": "DetergentIcon" },
         { "id": "fabric-softener", "name": "Fabric Softener", "icon": "DetergentIcon" },
@@ -140,7 +140,7 @@
     {
       "id": "jars-and-pots",
       "name": "Jars & Pots",
-      "keywords": ["mayo", "mayonnaise", "pesto", "honey", "peanut butter", "nutella", "salsa", "curry paste", "pasta sauce", "sauce", "gravy", "vinegar", "oil", "olive oil", "soy sauce", "relish", "marmalade", "chutney"],
+      "keywords": ["mayo", "mayonnaise", "pesto", "honey", "peanut butter", "nutella", "salsa", "curry paste", "pasta sauce", "sauce", "gravy", "vinegar", "oil", "olive oil", "soy sauce", "relish", "marmalade", "chutney", "salt", "black pepper", "white pepper", "ground pepper", "salt and pepper", "peppercorns"],
       "items": [
         { "id": "jam", "name": "Jam", "icon": "JarIcon" },
         { "id": "sour-pickles", "name": "Sour Pickles", "icon": "JarIcon" },
@@ -174,7 +174,7 @@
     {
       "id": "drinks",
       "name": "Drinks",
-      "keywords": ["juice", "orange juice", "apple juice", "coke", "cola", "lemonade", "beer", "wine", "tea bags", "sparkling water", "fizzy water", "smoothie", "energy drink"],
+      "keywords": ["juice", "orange juice", "apple juice", "coke", "cola", "lemonade", "beer", "wine", "tea bags", "sparkling water", "fizzy water", "smoothie", "energy drink", "orange squash", "lemon squash", "blackcurrant squash", "apple squash", "fruit squash"],
       "items": [
         { "id": "coffee", "name": "Coffee", "icon": "Coffee01Icon" },
         { "id": "water", "name": "Water", "icon": "WaterEnergyIcon" },
