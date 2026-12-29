@@ -10,6 +10,8 @@ Other features:
 - **Group by aisle** (menu switch, remembered per phone) – shows the list under aisle headings in Produce List order, with ticked items in a "Done" section. Press and hold an item (or right-click) to move it to another aisle; the app remembers that for the item's name, on the shared list for both phones.
 - **Works offline** – the app is cached on the phone, so it opens without signal. New deploys download in the background and are used from the next launch.
 
+This repository also holds a second, separate app: [First Frets](guitar/README.md), for learning acoustic guitar.
+
 ## Setting up the shared list (Netlify)
 
 1. In Netlify, open the site → **Site configuration → Environment variables**.

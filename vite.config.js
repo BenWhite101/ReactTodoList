@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite'
+import { configDefaults } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
@@ -54,6 +55,8 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     globals: true,
+    // guitar/ is a separate app with its own tests
+    exclude: [...configDefaults.exclude, 'guitar/**'],
     setupFiles: './src/setupTests.js'
   }
 })
